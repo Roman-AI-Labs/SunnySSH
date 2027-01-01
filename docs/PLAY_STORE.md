@@ -57,12 +57,12 @@ This checklist covers everything needed to submit SunnySSH 2.0.0 (versionCode 2)
 **App name:** SunnySSH
 
 **Short description (≤ 80 chars):**
-> Your keys stay on-device. Give Sunny scoped SSH & API access over Tailscale.
+> Your keys stay on-device. Give Muse scoped SSH & API access over Tailscale.
 
 **Full description:**
-> SunnySSH is a universal, scoped gateway that gives your AI assistant Sunny revocable API and SSH access to the apps and machines you own — without ever exposing your keys or passwords to her.
+> SunnySSH is a universal, scoped gateway that gives your AI assistant — Muse, a Grok bot, or any compatible tool — revocable API and SSH access to the apps and machines you own, without ever exposing your keys or passwords.
 >
-> Your credentials stay on your phone in an Android Keystore-encrypted vault. Sunny sends requests over your private Tailscale network with a revocable bearer token; SunnySSH executes them locally using the stored credentials and returns only the result. Every action is scoped, audited, and revocable.
+> Your credentials stay on your phone in an Android Keystore-encrypted vault. Your assistant sends requests over your private Tailscale network with a revocable bearer token; SunnySSH executes them locally using the stored credentials and returns only the result. Every action is scoped, audited, and revocable.
 >
 > KEY FEATURES
 > • Encrypted vault for SSH keys, API keys, tokens and passwords (AES-256-GCM, Android Keystore)
@@ -71,7 +71,7 @@ This checklist covers everything needed to submit SunnySSH 2.0.0 (versionCode 2)
 > • SSH broker with pinned host keys, safe read-only allowlist and separate full-shell opt-in per host
 > • HTTP connectors with vault-injected credentials — generic HTTP plus templates for Home Assistant, GitHub, OctoPrint, Radarr, Sonarr and ntfy
 > • Read-only by default; every endpoint, host and connector is individually scoped
-> • One-tap Kill switch revokes Sunny's token and stops the server
+> • One-tap Kill switch revokes the assistant's token and stops the server
 > • Complete audit log with JSON export; no analytics, trackers or ads
 > • Encrypted vault backup/restore with your own passphrase
 >

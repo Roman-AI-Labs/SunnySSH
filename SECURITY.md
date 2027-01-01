@@ -32,7 +32,7 @@ We aim to acknowledge reports within 5 business days and provide a remediation p
 - **Vault:** AES-256-GCM with a non-exportable Android Keystore key; per-field AAD; secrets never returned by API endpoints, never logged, never included in plaintext backups; `allowBackup=false`.
 - **Backups:** PBKDF2-HMAC-SHA256 (210,000 iterations) + AES-256-GCM under a user passphrase.
 - **SSH:** publickey-only, pinned SHA-256 host keys, strict `StrictHostKeyChecking=yes`, non-interactive exec, bounded output/time, allowlisted safe reads by default.
-- **Connectors:** vault-injected auth only; Sunny cannot set headers; path/origin validation; redirects disabled; response body cap; sensitive response headers stripped; writes opt-in and never auto-retried.
+- **Connectors:** vault-injected auth only; the assistant cannot set headers; path/origin validation; redirects disabled; response body cap; sensitive response headers stripped; writes opt-in and never auto-retried.
 - **Discovery:** metadata-only listing; explicit per-item approval; no import-all; bounded scans; placeholder values skipped.
 - **Audit:** every API request and in-app action logged with redaction; export user-initiated.
 - **Dependencies:** JSch (SSH), BouncyCastle (Ed25519/EdDSA), OkHttp (connectors). Run dependency vulnerability scans before each release.

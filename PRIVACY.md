@@ -8,7 +8,7 @@
 
 ## Summary
 
-SunnySSH is a local, on-device gateway that gives **you** control over how an AI assistant ("Sunny") reaches machines and services **you own**. SunnySSH has **no analytics, no advertising, no trackers, and no crash-reporting SDKs**. Roman AI Labs does not collect, receive, sell, or share your data.
+SunnySSH is a local, on-device gateway that gives **you** control over how an AI assistant (for example Muse or a Grok bot) reaches machines and services **you own**. SunnySSH has **no analytics, no advertising, no trackers, and no crash-reporting SDKs**. Roman AI Labs does not collect, receive, sell, or share your data.
 
 ## Data stored on your device
 
@@ -17,7 +17,7 @@ SunnySSH stores the following only in app-private storage on your Android device
 - **Vault metadata** — names, types, public fingerprints, optional SSH public keys, timestamps, and import source labels.
 - **Vault secrets** — SSH private keys (and optional passphrases), API keys, bearer tokens, and passwords, encrypted with AES-256-GCM using a non-exportable Android Keystore key.
 - **Configuration** — SSH host entries (hostnames, usernames, pinned host-key fingerprints, scope toggles), connector entries (base URLs, auth type, scope toggles), server port, scope settings, start-on-boot preference, and folder-grant references for discovery.
-- **Token metadata** — a one-way SHA-256 hash of Sunny's bearer token and non-secret display metadata (prefix, last four characters, creation time). The plaintext token is shown once and is never stored.
+- **Token metadata** — a one-way SHA-256 hash of the assistant's gateway bearer token and non-secret display metadata (prefix, last four characters, creation time). The plaintext token is shown once and is never stored.
 - **Audit log** — timestamp, endpoint, method, path, scope, source label/IP, result, duration and a short redacted detail for API requests and in-app actions. Request bodies, headers, tokens, passwords, private keys and secret values are not written to the audit log.
 - **Discovery session** — candidate metadata and in-memory secret material for discovered items, held only until you approve an item, clear results, rescan, or leave the app.
 
@@ -27,7 +27,7 @@ SunnySSH transmits data only in these user-configured cases:
 
 1. **SSH commands and results** to SSH hosts you configure, using keys from your vault and pinned host-key fingerprints.
 2. **HTTP connector requests and responses** to base URLs you configure, with the credential you assigned to that connector injected by the app.
-3. **Incoming API requests** from devices on your Tailscale network that present your Sunny bearer token. Responses may include status metadata, configured host/connector metadata, command output, or connector responses.
+3. **Incoming API requests** from devices on your Tailscale network that present your gateway bearer token. Responses may include status metadata, configured host/connector metadata, command output, or connector responses.
 
 Some user-configured connectors may use plain HTTP (for example a local Home Assistant or OctoPrint instance). In that case traffic between your phone and that endpoint is not encrypted by SunnySSH. Prefer HTTPS where the endpoint supports it. SunnySSH's own API binds only to the device's Tailscale `100.64.0.0/10` interface, which is encrypted by Tailscale; it is never bound to `0.0.0.0`, Wi-Fi/LAN, or the public internet.
 

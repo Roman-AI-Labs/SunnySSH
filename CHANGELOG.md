@@ -8,7 +8,7 @@ First public release of the universal scoped gateway (replaces the earlier 1.x p
 
 ### Added
 
-- Four-step onboarding: plain-language security model, Tailscale IP detection, one-time Sunny token, optional consent-based key discovery, read-only defaults, finish-and-start.
+- Four-step onboarding: plain-language security model, Tailscale IP detection, one-time gateway token, optional consent-based key discovery, read-only defaults, finish-and-start.
 - Android Keystore-encrypted vault for SSH private keys (with optional passphrases), API keys, tokens and passwords; metadata-only listing with fingerprints/public keys.
 - Manual key add, in-app RSA-3072 SSH keypair generation, file import via Storage Access Framework, encrypted backup/restore (PBKDF2-HMAC-SHA256 + AES-256-GCM).
 - Consent-based key discovery from an app drop folder, Termux `~/.ssh` / `~/.config` when readable, and user-granted SAF folders; per-item approval only, no import-all.
@@ -28,6 +28,11 @@ First public release of the universal scoped gateway (replaces the earlier 1.x p
 - Large granted-folder scans bounded with 25 s UI timeout and audited failure/timeout entries.
 - Ed25519 SSH authentication/host-key negotiation on Android via bundled BouncyCastle.
 - Connector connection reuse: one safe retry for idempotent GET/HEAD requests; writes never retried; redirects still disabled.
+
+### Documentation
+
+- README rewritten as a plain-language guide with Muse and Grok bot wiring instructions, a copy-paste Python tool wrapper, safety rules, and troubleshooting.
+- Added `docs/API_REFERENCE.md` for exact endpoints/scopes/limits and `docs/DEVELOPMENT.md` for build, tests, architecture, and security details.
 
 ### Security / Play readiness
 
