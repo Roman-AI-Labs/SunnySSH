@@ -2,7 +2,7 @@
 
 **SunnySSH** is a universal, scoped gateway by **Roman AI Labs** that gives your AI assistant **Sunny** revocable API and SSH access to every app and machine you own — **without ever exposing your keys or passwords to her**.
 
-SunnySSH is the product. Trading is **not** core: there is no trading logic, no exchange integration, and no DeepSeek-specific code in this app. HardenTrader (or any other service) is simply one possible connector or SSH target you can add yourself.
+SunnySSH is a **vendor-neutral** gateway: it contains no trading, exchange, or AI-provider-specific logic. Any service you use is simply a connector or SSH host you add yourself.
 
 ```
 Sunny (any device on your Tailscale network)
@@ -69,7 +69,7 @@ Never commit `keystore.properties`, keystores, `local.properties`, APKs/AABs, or
 4. Generate Sunny's token, copy it from the one-time dialog, and give it to Sunny over a trusted channel.
 5. Add keys, SSH hosts and connectors. Start the server from the Dashboard or the final onboarding step.
 
-> Upgrading from SunnySSH 1.x (the earlier HardenTrader-focused build): v2 uses fresh storage names (`sunnyssh2_settings`, `sunnyssh_vault_v2`, etc.), shows onboarding again and contains no trading/Kraken/DeepSeek code. No old data is read or migrated.
+> Upgrading from SunnySSH 1.x: v2 uses fresh storage names (`sunnyssh2_settings`, `sunnyssh_vault_v2`, etc.) and shows onboarding again. No old data is read or migrated.
 
 ---
 
@@ -472,7 +472,7 @@ Five bottom-navigation tabs, Material 3 dark theme, accessible labels/content de
 - **Connectors:** credential injection only; Sunny cannot set arbitrary headers; path constrained to the configured origin; redirects disabled; response cap; write scope opt-in. A malicious/compromised connector endpoint can, of course, see the credential you assigned to it — only configure endpoints you trust.
 - **Discovery:** metadata-only listing; explicit per-item approval; no import-all; secret values never rendered. Reading candidate files internally is required to derive fingerprints/import; scanning is bounded to 400 files, depth 4, 256 KiB per file, and skips symlink escapes and common cache/VCS dirs.
 - **Termux private storage:** not readable by normal Android apps; discovery reports this honestly and uses SAF folder grants or file import instead. No Termux shell/root bridge exists in v2.
-- **No trading logic:** SunnySSH does not place trades or talk to exchanges/LLMs. HardenTrader or similar is just a host/connector if you configure it.
+- **No trading or AI-provider logic:** SunnySSH does not place trades, talk to exchanges/LLMs, or include vendor-specific integrations. Any service is just a host or connector if you configure it.
 - **Known limitations:** host key probing trusts the network on first probe (verify fingerprints out-of-band when possible); `free -m`/`df -h` output depends on the remote OS; connector calls use OkHttp with one safe retry for idempotent GET/HEAD requests only (writes are never auto-retried) and redirects disabled; RSA-3072 key generation can take a few seconds on older phones; Android OEMs may restrict start-on-boot foreground services.
 
 ---
@@ -563,5 +563,5 @@ Licensed under the Apache License, Version 2.0. You may obtain a copy of the Lic
 - **No existing user keys were read or copied during development.** Discovery/import code was built and tested only with throwaway keys and temporary files generated in tests.
 - **Never auto-imports:** scanning never writes to the vault; only an explicit per-item approval imports one candidate.
 - **Never exposes secrets:** no API endpoint returns secret values; logs, audit, errors, metadata files and backups contain no plaintext secrets; UI never displays a secret after entry (only fingerprints, and public keys for SSH).
-- **No trading logic or vendor-specific integrations:** no Kraken/DeepSeek/HardenTrader code in core. The old v1 trading-focused source was replaced; HardenTrader can be added as an SSH host or connector if desired.
+- **No trading logic or vendor-specific integrations:** the old v1 prototype was replaced; any service can be added as an SSH host or connector if desired.
 - **No public-internet exposure / port forwarding:** API server binds only to Tailscale `100.64.0.0/10` and refuses everything else.

@@ -1,5 +1,6 @@
 package com.sunnyssh.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import com.sunnyssh.app.core.DiscoveryCandidate
@@ -29,6 +30,8 @@ class DiscoveryRepository(
     val scan: StateFlow<DiscoveryScanResult> = _scan.asStateFlow()
 
     /** Blocking scan; call from Dispatchers.IO. Clears any previous unapproved session. */
+    // Termux's private directory is a fixed, intentionally probed location; access fails safely when absent.
+    @SuppressLint("SdCardPath")
     fun scanLocations(): DiscoveryScanResult {
         val notes = mutableListOf<DiscoverySourceNote>()
         val candidates = mutableListOf<DiscoveryCandidate>()

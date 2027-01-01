@@ -78,7 +78,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: (@Comp
 }
 
 @Composable
-fun Pill(text: String, color: Color, background: Color = color.copy(alpha = 0.14f), modifier: Modifier = Modifier) {
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier, background: Color = color.copy(alpha = 0.14f)) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -98,7 +98,7 @@ fun Pill(text: String, color: Color, background: Color = color.copy(alpha = 0.14
 }
 
 @Composable
-fun StatusDot(color: Color, size: Dp = 8.dp, modifier: Modifier = Modifier) {
+fun StatusDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
     Box(
         modifier = modifier
             .size(size)

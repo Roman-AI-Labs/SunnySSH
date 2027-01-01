@@ -4,7 +4,7 @@ All notable changes to SunnySSH are documented here. Format follows [Keep a Chan
 
 ## [2.0.0] — 2027-01-01
 
-First public release of the universal scoped gateway (replaces the earlier trading-focused 1.x build).
+First public release of the universal scoped gateway (replaces the earlier 1.x prototype).
 
 ### Added
 
@@ -32,8 +32,10 @@ First public release of the universal scoped gateway (replaces the earlier tradi
 ### Security / Play readiness
 
 - Target/compile SDK 36 (Android 16), release R8 + resource shrinking, release signing via git-ignored `keystore.properties`, Apache-2.0 license, privacy policy, security policy, contributing guide and Play Store checklist.
-- No analytics, trackers, ads or crash-reporting SDKs.
+- Explicit Android 12+ data-extraction rules exclude cloud backup and device transfer; `allowBackup=false` retained for older versions.
+- Monochrome adaptive launcher icon for Android 13+ themed icons; 16 KB page-size-compatible native dependency verified.
+- Lint errors resolved; no analytics, trackers, ads or crash-reporting SDKs.
 
 ## [1.0.0] — 2026-12-31
 
-Internal prototype focused on HardenTrader/Kraken/DeepSeek; superseded and not part of this release.
+Internal prototype; superseded and not part of this release.

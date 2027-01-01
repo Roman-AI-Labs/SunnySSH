@@ -1,5 +1,6 @@
 package com.sunnyssh.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.sunnyssh.app.core.ApiScope
 import com.sunnyssh.app.core.AppSettings
@@ -9,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Persistent app settings. Secrets are never stored here; they live in the Keystore vault. */
+// commit() is intentional: security-relevant settings and folder grants must be durable before returning.
+@SuppressLint("ApplySharedPref")
 class SettingsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("sunnyssh2_settings", Context.MODE_PRIVATE)
     private val _settings = MutableStateFlow(load())

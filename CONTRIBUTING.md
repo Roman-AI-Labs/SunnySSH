@@ -6,7 +6,7 @@ Thanks for helping improve SunnySSH. Please keep changes focused, tested, and se
 
 - **Never commit secrets or real user data.** No `.env` files, API keys, SSH private keys, tokens, passwords, `keystore.properties`, keystores, or exported backups.
 - Use **throwaway keys** generated in tests or temporary directories only.
-- Keep SunnySSH **vendor-neutral**: no trading logic, exchange integrations, or AI-provider specifics in core. HardenTrader, Home Assistant, GitHub, etc. are connectors/hosts only.
+- Keep SunnySSH **vendor-neutral**: no trading logic, exchange integrations, or AI-provider specifics in core. Home Assistant, GitHub, etc. are connectors/hosts only.
 - Do not weaken safety rails: Tailscale-only binding, read-only defaults, per-item discovery consent, host-key pinning, vault isolation, audit logging, or the kill switch.
 - By contributing, you agree your contributions are licensed under the Apache License 2.0 (see `LICENSE`).
 

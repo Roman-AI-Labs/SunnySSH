@@ -39,6 +39,7 @@ import com.sunnyssh.app.core.TokenInfo
 import com.sunnyssh.app.core.VaultItem
 import com.sunnyssh.app.ui.Format
 import com.sunnyssh.app.ui.MainViewModel
+import com.sunnyssh.app.ui.UiState
 import com.sunnyssh.app.ui.components.ActionButton
 import com.sunnyssh.app.ui.components.Banner
 import com.sunnyssh.app.ui.components.MonoText
@@ -59,6 +60,7 @@ fun DashboardScreen(
     hosts: List<HostConfig>,
     connectors: List<ConnectorConfig>,
     audit: List<AuditEntry>,
+    ui: UiState,
     onOpenAudit: () -> Unit,
     onNavigate: (Int) -> Unit
 ) {
@@ -105,7 +107,7 @@ fun DashboardScreen(
             ActionButton(
                 text = "KILL SWITCH · REVOKE TOKEN & STOP SERVER",
                 onClick = { viewModel.killSwitch() },
-                enabled = viewModel.ui.value.busyAction == null,
+                enabled = ui.busyAction == null,
                 color = SunnyColors.Red,
                 contentColor = Color(0xFF2A0505),
                 leading = Icons.Default.Warning,

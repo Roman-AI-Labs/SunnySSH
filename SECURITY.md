@@ -7,7 +7,7 @@ SunnySSH stores SSH private keys, API keys, tokens and passwords, so security re
 | Version | Supported |
 |---|---|
 | 2.0.x | Yes |
-| 1.x (legacy trading-focused build) | No |
+| 1.x (legacy prototype) | No |
 
 ## Reporting a vulnerability
 

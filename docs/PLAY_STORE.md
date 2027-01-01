@@ -9,6 +9,7 @@ This checklist covers everything needed to submit SunnySSH 2.0.0 (versionCode 2)
 - **Target/compile SDK:** 36 (Android 16) — meets Google Play's target API requirement in effect since August 31, 2026.
 - **Min SDK:** 26 (Android 8.0)
 - **Release build:** R8 minification + resource shrinking enabled; ProGuard rules in `app/proguard-rules.pro`.
+- **16 KB page size:** verified — the only native library (`libandroidx.graphics.path.so` from Compose) has 16 KB ELF `LOAD` alignment and 16 KB-aligned uncompressed data offsets in the APK. No app-authored native code.
 - **Signing:** release signing reads a local, git-ignored `keystore.properties`:
 
   ```properties
@@ -95,13 +96,13 @@ SunnySSH has no developer-operated backend and no analytics/tracking SDKs. All d
 
 | Question | Answer |
 |---|---|
-| Does your app collect or share any of the required user data types? | **No** (the developer collects/shares nothing; data is stored locally and transmitted only to user-configured endpoints) |
+| Does your app collect or share any of the required user data types? | **No** — Roman AI Labs receives nothing and there are no SDKs that send data. All network traffic is initiated by the user and goes only to endpoints the user configured. |
 | Is all of the user data collected by your app encrypted in transit? | Not applicable to developer collection. The app's own API is Tailscale-encrypted; users may configure plain-HTTP local connectors, which the app warns about. |
 | Do you provide a way for users to request that their data is deleted? | Yes — in-app item deletion, clearing app data, or uninstall; no developer-held data. |
 | Is your app designed for children? | No. |
 | Ads / analytics / crash reporting? | None. |
 
-If Play Console's reviewer interprets user-initiated transfers to user-configured third-party services as "data sharing", explain in the declaration notes that SunnySSH is a self-hosted client, no data is received by Roman AI Labs, and all endpoints are explicitly configured by the user.
+**Reviewer caveat:** Play defines "collection" broadly as transmitting data off-device, including to a third-party server. SunnySSH is a self-hosted client: it transmits SSH/HTTP requests and responses only to servers the user explicitly configures, using credentials the user stores. If Play review treats those user-initiated transfers as collection, use the conservative fallback: declare the relevant data types (for example *App activity* / *Files and docs* if the user routes such data, and *User IDs* if credentials/identifiers are sent) as **collected for App functionality, not shared**, and explain in the notes that no data is received by Roman AI Labs, every endpoint is user-configured, and transfers are user-initiated. State that traffic to HTTPS/Tailscale endpoints is encrypted in transit and that plain-HTTP local connectors are an explicit user choice with an in-app warning. Keep the privacy policy consistent with whichever answer is submitted.
 
 ## 5. Foreground service declaration (Play Console)
 
@@ -130,12 +131,22 @@ No sensitive/restricted permissions (no storage, location, contacts, camera, mic
 - All SSH/API credentials are entered or approved by the user and stored AES-256-GCM encrypted with Android Keystore. No credential is returned by any API endpoint.
 - Full-shell SSH is OFF by default and requires two explicit per-host opt-ins (full-shell + disabling the command allowlist). Kill switch revokes the token and stops the server in one tap.
 
-## 8. Pre-submission checklist
+## 8. Local build verification (completed in this workspace)
+
+- `./gradlew :app:bundleRelease :app:assembleRelease` succeeded with the local upload key; R8 + resource shrinking completed.
+- Signed AAB validated with `bundletool validate` (1.18.1); signed release APK verifies with APK Signature Scheme v2 and has a 4096-bit RSA upload certificate (SHA-256 `83:6E:DF:AD:D3:E8:EB:5A:A8:68:DA:4A:25:38:53:38:4C:22:A6:55:5F:5D:5B:E9:98:7D:BA:10:EF:A3:54:43`).
+- Release APK manifest: `targetSdkVersion=36`, `minSdkVersion=26`, `allowBackup=false`, `usesCleartextTraffic=true`, `FOREGROUND_SERVICE_SPECIAL_USE` + special-use subtype property, non-debuggable.
+- `./gradlew :app:lintDebug`: 0 errors, 2 benign warnings (API-33-only manifest attribute; `mipmap-anydpi-v26` folder on minSdk 26).
+- Release APK still needs a smoke test on a device (debug APK was device-tested; the release build differs only by R8/resource shrinking and signing).
+
+## 9. Pre-submission checklist
 
 - [ ] Replace contact placeholder in `PRIVACY.md`; host privacy policy at a public HTTPS URL.
 - [ ] Back up upload keystore/password outside the repo; confirm `git status` shows no `keystore.properties`, `*.jks`, `local.properties`, build outputs or test artifacts.
-- [ ] Build signed `app-release.aab` with `./gradlew :app:bundleRelease`; verify with `jarsigner -verify` (or Play Console upload).
-- [ ] Run unit tests (`50 passed`) and install/test the release APK on at least one Android 8–10 device, one Android 13–15 device, and Android 16 (target SDK 36 behavior).
+- [x] Build signed `app-release.aab` with `./gradlew :app:bundleRelease`; verify with `jarsigner -verify` (or Play Console upload).
+- [ ] Smoke-test the signed release APK on a physical device (onboarding, token, server start/stop, one SSH exec and one connector call, Kill switch).
+- [x] Run unit tests (`50 passed`, 0 failed) with `./gradlew :app:testDebugUnitTest`.
+- [ ] Install/test the release APK on at least one Android 8–10 device, one Android 13–15 device, and Android 16 (target SDK 36 behavior).
 - [ ] Run Play Pre-launch report; resolve crashes/accessibility findings.
 - [ ] Capture 4+ clean phone screenshots and upload icon/feature graphic.
 - [ ] Complete Data safety, content rating, target audience, ads declaration.
