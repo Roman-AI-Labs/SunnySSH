@@ -12,6 +12,7 @@ import com.sunnyssh.app.data.HostRepository
 import com.sunnyssh.app.data.SettingsStore
 import com.sunnyssh.app.data.VaultRepository
 import com.sunnyssh.app.integration.GatewayService
+import com.sunnyssh.app.integration.HostHealthService
 import com.sunnyssh.app.integration.JschSshExecutor
 import com.sunnyssh.app.integration.OkHttpConnectorExecutor
 import com.sunnyssh.app.security.AndroidKeystoreVault
@@ -41,9 +42,10 @@ class AppContainer(context: Application) {
     val vault = VaultRepository(keystoreVault, File(appContext.filesDir, "vault_meta.json"))
     val hosts = HostRepository(File(appContext.filesDir, "hosts.json"))
     val connectors = ConnectorRepository(File(appContext.filesDir, "connectors.json"))
-    val discovery = DiscoveryRepository(appContext, vault, settingsStore)
     val sshExecutor = JschSshExecutor()
     val connectorExecutor = OkHttpConnectorExecutor()
+    val discovery = DiscoveryRepository(appContext, vault, settingsStore, hosts)
+    val hostHealth = HostHealthService(hosts, vault, sshExecutor, auditLog)
 
     val gateway = GatewayService(
         settingsProvider = { settingsStore.value },
@@ -52,6 +54,7 @@ class AppContainer(context: Application) {
         connectors = connectors,
         sshExecutor = sshExecutor,
         connectorExecutor = connectorExecutor,
+        discoveredHostsProvider = { discovery.scan.value.hosts },
         auditCountProvider = { auditLog.count() },
         deviceInfo = {
             DeviceInfo(

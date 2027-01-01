@@ -9,12 +9,14 @@ import com.sunnyssh.app.core.ApiScope
 import com.sunnyssh.app.core.AuthType
 import com.sunnyssh.app.core.ConnectorConfig
 import com.sunnyssh.app.core.ConnectorTemplate
+import com.sunnyssh.app.core.DiscoveredHost
 import com.sunnyssh.app.core.DiscoveryCandidate
 import com.sunnyssh.app.core.HostConfig
 import com.sunnyssh.app.core.TailscaleAddress
 import com.sunnyssh.app.core.VaultItem
 import com.sunnyssh.app.core.VaultKind
 import com.sunnyssh.app.core.secretFingerprint
+import com.sunnyssh.app.integration.HostTestOutcome
 import com.sunnyssh.app.integration.SshKeyInspector
 import com.sunnyssh.app.security.BackupException
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +45,21 @@ data class HostProbeState(
     val loading: Boolean = false,
     val fingerprint: String? = null,
     val error: String? = null
+)
+
+data class HostTestState(
+    val loadingHostId: String? = null,
+    val pendingPinHostId: String? = null,
+    val pendingPinHostName: String? = null,
+    val pendingPinFingerprint: String? = null,
+    val resultHostId: String? = null,
+    val output: String? = null,
+    val errorHostId: String? = null,
+    val error: String? = null,
+    val mismatchHostId: String? = null,
+    val mismatchHostName: String? = null,
+    val mismatchPinned: String? = null,
+    val mismatchPresented: String? = null
 )
 
 data class UiState(
@@ -79,6 +96,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _hostProbe = MutableStateFlow(HostProbeState())
     val hostProbe = _hostProbe.asStateFlow()
 
+    private val _hostTest = MutableStateFlow(HostTestState())
+    val hostTest = _hostTest.asStateFlow()
+
     private val _tailscaleIp = MutableStateFlow<String?>(null)
     val tailscaleIp = _tailscaleIp.asStateFlow()
 
@@ -87,6 +107,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshTailscaleIp()
+        // Discover SSH config/known_hosts hosts and candidate keys in the background;
+        // nothing is imported until the user approves each item.
+        scanDiscovery(announce = false)
     }
 
     private fun event(message: String) {
@@ -359,7 +382,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Discovery with per-item consent ---------------------------------
 
-    fun scanDiscovery() {
+    fun scanDiscovery(announce: Boolean = true) {
         if (_ui.value.scanningDiscovery) return
         _ui.update { it.copy(scanningDiscovery = true) }
         viewModelScope.launch {
@@ -369,14 +392,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 if (result == null) {
                     audit("APP /discovery", "discovery", "504 scan_timeout", 504, "Discovery scan exceeded ${SCAN_TIMEOUT_MS / 1000}s; grant a smaller folder")
-                    event("Discovery scan timed out. Grant a smaller folder (for example a dedicated keys folder) and try again.")
+                    if (announce) event("Discovery scan timed out. Grant a smaller folder (for example a dedicated keys folder) and try again.")
                 } else {
-                    audit("APP /discovery", "discovery", "200 scan", 200, "Scanned known locations and granted folders: ${result.candidates.size} candidate(s); nothing auto-imported")
-                    event(if (result.candidates.isEmpty()) "No importable keys found." else "${result.candidates.size} item(s) found. Approve each item you want to import.")
+                    val hostCount = result.hosts.size
+                    val itemCount = result.candidates.size
+                    audit("APP /discovery", "discovery", "200 scan", 200, "Scanned SSH config/known_hosts and folders: $hostCount host(s), $itemCount key/credential candidate(s); nothing auto-imported")
+                    if (announce) {
+                        event(
+                            when {
+                                hostCount == 0 && itemCount == 0 -> "No importable hosts or keys found."
+                                else -> "$hostCount host(s) and $itemCount key/credential item(s) found. Approve each item you want to import."
+                            }
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 audit("APP /discovery", "discovery", "500 scan_failed", 500, "Discovery scan failed: ${e.message ?: "error"}")
-                event("Discovery scan failed: ${e.message ?: "error"}")
+                if (announce) event("Discovery scan failed: ${e.message ?: "error"}")
             } finally {
                 _ui.update { it.copy(scanningDiscovery = false) }
             }
@@ -416,7 +448,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 audit("APP /discovery/approve", "vault", "200 item_imported", 200, "Approved import of discovered ${item.kind.label} '${item.name}' (${item.fingerprint})")
                 event("Imported '${item.name}' after your approval.")
             } catch (e: Exception) {
+                audit(
+                    "APP /discovery/approve",
+                    "vault",
+                    "400 import_failed",
+                    400,
+                    "Failed import of discovered ${candidate.kind.label} '${candidate.name}': ${e.message ?: "error"}"
+                )
                 event(e.message ?: "Could not import discovered item.")
+            }
+        }
+    }
+
+    fun approveDiscoveredHost(host: DiscoveredHost, passphrase: String? = null) {
+        launchBusy("discovery_host_${host.id}") {
+            try {
+                val result = withContext(Dispatchers.IO) { container.discovery.approveHost(host.id, passphrase) }
+                val keyDetail = result.key?.let {
+                    " key='${it.name}' (${it.fingerprint}) ${if (result.keyImported) "imported" else "linked existing"}"
+                } ?: " no key linked"
+                audit(
+                    "APP /discovery/host",
+                    "config",
+                    "200 host_imported",
+                    200,
+                    "Approved discovered host '${result.host.name}' (${result.host.hostname}:${result.host.port})$keyDetail"
+                )
+                event("Imported host '${result.host.name}'" + if (result.keyImported) " and encrypted its SSH key." else ".")
+            } catch (e: Exception) {
+                audit(
+                    "APP /discovery/host",
+                    "config",
+                    "400 host_import_failed",
+                    400,
+                    "Failed import of discovered host '${host.alias}': ${e.message ?: "error"}"
+                )
+                event(e.message ?: "Could not import discovered host.")
             }
         }
     }
@@ -494,7 +561,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             allowlistEnabled = allowlistEnabled,
             fullShellScope = fullShellScope,
             pinnedFingerprint = pinnedFingerprint.trim(),
-            createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis()
+            createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis(),
+            lastSuccessMillis = existing?.lastSuccessMillis
         )
         try {
             container.hosts.upsert(config)
@@ -532,6 +600,104 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearHostProbe() {
         _hostProbe.value = HostProbeState()
+    }
+
+    fun updateHostScopes(hostId: String, readScope: Boolean, fullShellScope: Boolean) {
+        val host = container.hosts.findById(hostId) ?: return
+        val updated = host.copy(
+            readScope = readScope,
+            fullShellScope = fullShellScope,
+            // Turning full shell off always restores the safe default allowlist.
+            allowlistEnabled = if (!fullShellScope) true else host.allowlistEnabled
+        )
+        try {
+            container.hosts.upsert(updated, allowIncomplete = host.username.isBlank() || host.keyId.isBlank())
+            audit(
+                "APP /hosts",
+                "config",
+                "200 host_scopes_updated",
+                200,
+                "Host '${host.name}' read=${updated.readScope} full_shell=${updated.fullShellScope} allowlist=${updated.allowlistEnabled}"
+            )
+            event("Host '${host.name}' scopes updated.")
+        } catch (e: IllegalArgumentException) {
+            event(e.message ?: "Could not update host scopes.")
+        }
+    }
+
+    fun requestHostTest(hostId: String) {
+        if (_hostTest.value.loadingHostId != null) return
+        if (container.hosts.findById(hostId) == null) return
+        _hostTest.value = HostTestState(loadingHostId = hostId)
+        viewModelScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) { container.hostHealth.beginTest(hostId) }
+                applyHostTestOutcome(outcome)
+            } catch (e: Exception) {
+                _hostTest.value = HostTestState(errorHostId = hostId, error = e.message ?: "Test failed.")
+            }
+        }
+    }
+
+    fun confirmHostPin(hostId: String, fingerprint: String) {
+        if (_hostTest.value.loadingHostId != null) return
+        _hostTest.value = HostTestState(loadingHostId = hostId)
+        viewModelScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) { container.hostHealth.confirmPinAndTest(hostId, fingerprint) }
+                applyHostTestOutcome(outcome)
+            } catch (e: Exception) {
+                _hostTest.value = HostTestState(errorHostId = hostId, error = e.message ?: "Could not pin host key.")
+            }
+        }
+    }
+
+    fun confirmHostRepin(hostId: String, presentedFingerprint: String) {
+        if (_hostTest.value.loadingHostId != null) return
+        _hostTest.value = HostTestState(loadingHostId = hostId)
+        viewModelScope.launch {
+            try {
+                val outcome = withContext(Dispatchers.IO) { container.hostHealth.repinAndTest(hostId, presentedFingerprint) }
+                applyHostTestOutcome(outcome)
+            } catch (e: Exception) {
+                _hostTest.value = HostTestState(errorHostId = hostId, error = e.message ?: "Could not re-pin host key.")
+            }
+        }
+    }
+
+    fun clearPendingHostPin() {
+        _hostTest.update {
+            it.copy(pendingPinHostId = null, pendingPinHostName = null, pendingPinFingerprint = null)
+        }
+    }
+
+    private fun applyHostTestOutcome(outcome: HostTestOutcome) {
+        when (outcome) {
+            is HostTestOutcome.NeedsPin -> {
+                _hostTest.value = HostTestState(
+                    pendingPinHostId = outcome.host.id,
+                    pendingPinHostName = outcome.host.name,
+                    pendingPinFingerprint = outcome.fingerprint
+                )
+            }
+            is HostTestOutcome.Success -> {
+                _hostTest.value = HostTestState(resultHostId = outcome.host.id, output = outcome.output)
+                event("Test passed for '${outcome.host.name}'.")
+            }
+            is HostTestOutcome.Mismatch -> {
+                _hostTest.value = HostTestState(
+                    mismatchHostId = outcome.host.id,
+                    mismatchHostName = outcome.host.name,
+                    mismatchPinned = outcome.pinned,
+                    mismatchPresented = outcome.presented
+                )
+                event("HOST KEY CHANGED for '${outcome.host.name}'. Review and confirm re-pin.")
+            }
+            is HostTestOutcome.Failure -> {
+                _hostTest.value = HostTestState(errorHostId = outcome.host.id, error = outcome.message)
+                event("Test failed: ${outcome.message}")
+            }
+        }
     }
 
     // ---- Connectors ------------------------------------------------------

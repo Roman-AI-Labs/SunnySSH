@@ -188,7 +188,7 @@ private fun WelcomeStep() {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            "Setup takes about two minutes: token, keys, scopes.",
+            "Setup takes about two minutes: token, hosts/keys, scopes.",
             style = MaterialTheme.typography.bodySmall,
             color = SunnyColors.Muted,
             textAlign = TextAlign.Center
@@ -278,17 +278,19 @@ private fun TokenAndTailscaleStep(viewModel: MainViewModel, tokenInfo: TokenInfo
 
 @Composable
 private fun DiscoveryStep(viewModel: MainViewModel, discoveryScan: DiscoveryScanResult, scanning: Boolean) {
+    LaunchedEffect(Unit) { viewModel.scanDiscovery() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Bring in your keys — with consent", style = MaterialTheme.typography.headlineSmall, color = SunnyColors.Text)
+        Text("Bring in your hosts and keys — with consent", style = MaterialTheme.typography.headlineSmall, color = SunnyColors.Text)
         Text(
-            "SunnySSH can look for SSH keys and API credentials in Termux's known folders, its own drop folder, and folders you grant. It lists names, types and fingerprints only.",
+            "SunnySSH reads Termux's ~/.ssh/config and known_hosts when readable, looks for SSH keys and API credentials in known folders, and scans folders you grant. " +
+                "It lists host aliases, addresses, key file references and fingerprints only — nothing is imported until you approve each host or item.",
             style = MaterialTheme.typography.bodyMedium, color = SunnyColors.TextDim
         )
         SunnyCard {
             DiscoveryPanel(viewModel, discoveryScan, scanning)
         }
         Text(
-            "You can skip this now and add keys later in Vault: paste a key, generate a new SSH keypair, import a file, or discover again.",
+            "You can skip this now and discover again later in Scopes or Vault. A new host starts read-only with the safe command allowlist; Test pins its host key after your confirmation.",
             style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted
         )
     }

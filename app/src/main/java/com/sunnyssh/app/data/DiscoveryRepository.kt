@@ -3,9 +3,11 @@ package com.sunnyssh.app.data
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import com.sunnyssh.app.core.DiscoveredHost
 import com.sunnyssh.app.core.DiscoveryCandidate
 import com.sunnyssh.app.core.DiscoveryScanResult
 import com.sunnyssh.app.core.DiscoverySourceNote
+import com.sunnyssh.app.core.HostConfig
 import com.sunnyssh.app.core.VaultItem
 import com.sunnyssh.app.integration.DiscoveredMaterial
 import com.sunnyssh.app.integration.KeyDiscovery
@@ -23,9 +25,10 @@ class DiscoveryRepository(
     private val context: Context,
     private val vault: VaultRepository,
     private val settingsStore: SettingsStore,
+    private val hosts: HostRepository,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val session = DiscoverySession(vault)
+    private val session = DiscoverySession(vault, hosts, clock)
     private val _scan = MutableStateFlow(DiscoveryScanResult())
     val scan: StateFlow<DiscoveryScanResult> = _scan.asStateFlow()
 
@@ -35,6 +38,7 @@ class DiscoveryRepository(
     fun scanLocations(): DiscoveryScanResult {
         val notes = mutableListOf<DiscoverySourceNote>()
         val candidates = mutableListOf<DiscoveryCandidate>()
+        val discoveredHosts = mutableListOf<DiscoveredHost>()
         val newMaterials = mutableMapOf<String, DiscoveredMaterial>()
 
         fun merge(scan: com.sunnyssh.app.integration.DirectoryScan) {
@@ -45,15 +49,20 @@ class DiscoveryRepository(
                     scan.materials[c.id]?.let { newMaterials[c.id] = it }
                 }
             }
+            for (h in scan.hosts) {
+                if (discoveredHosts.none { sameDiscoveredHost(it, h) }) {
+                    discoveredHosts.add(h)
+                }
+            }
         }
 
         val dropDir = File(context.filesDir, "discovery").apply { runCatching { mkdirs() } }
-        merge(KeyDiscovery.scanDirectory(dropDir, "App drop folder"))
+        merge(KeyDiscovery.scanDirectory(dropDir, "App drop folder", parseSshHosts = true))
 
         // Known Termux locations. Normal Android app sandboxes cannot read another app's private data;
         // when inaccessible this is reported honestly and the user can Grant folder / Import file.
-        merge(KeyDiscovery.scanDirectory(File("/data/data/com.termux/files/home/.ssh"), "Termux ~/.ssh"))
-        merge(KeyDiscovery.scanDirectory(File("/data/data/com.termux/files/home/.config"), "Termux ~/.config"))
+        merge(KeyDiscovery.scanDirectory(File("/data/data/com.termux/files/home/.ssh"), "Termux ~/.ssh", parseSshHosts = true))
+        merge(KeyDiscovery.scanDirectory(File("/data/data/com.termux/files/home/.config"), "Termux ~/.config", parseSshHosts = false))
 
         val saf = SafDiscoverySource(context)
         for (uriString in settingsStore.value.grantedFolders) {
@@ -73,7 +82,9 @@ class DiscoveryRepository(
             }
         }
 
-        val result = DiscoveryScanResult(candidates = candidates, sources = notes)
+        val approvedHosts = hosts.list()
+        val pendingHosts = discoveredHosts.filterNot { discovered -> approvedHosts.any { isApprovedHost(discovered, it) } }
+        val result = DiscoveryScanResult(candidates = candidates, sources = notes, hosts = pendingHosts)
         session.replace(result, newMaterials)
         _scan.value = session.snapshot()
         return _scan.value
@@ -83,6 +94,12 @@ class DiscoveryRepository(
         val item = session.approve(candidateId, passphrase)
         _scan.value = session.snapshot()
         return item
+    }
+
+    fun approveHost(hostId: String, passphrase: String? = null): HostImportResult {
+        val result = session.approveHost(hostId, passphrase)
+        _scan.value = session.snapshot()
+        return result
     }
 
     fun clear() {
@@ -98,5 +115,20 @@ class DiscoveryRepository(
             settingsStore.removeGrantedFolder(uri)
         }
         clear()
+    }
+
+    private fun sameDiscoveredHost(a: DiscoveredHost, b: DiscoveredHost): Boolean {
+        return a.id == b.id ||
+            (a.alias.equals(b.alias, ignoreCase = true) &&
+                a.hostname.equals(b.hostname, ignoreCase = true) &&
+                a.port == b.port &&
+                a.username.equals(b.username, ignoreCase = true))
+    }
+
+    private fun isApprovedHost(discovered: DiscoveredHost, host: HostConfig): Boolean {
+        if (host.name.equals(discovered.slug, ignoreCase = true)) return true
+        return host.hostname.equals(discovered.hostname, ignoreCase = true) &&
+            host.port == discovered.port &&
+            (discovered.username.isBlank() || host.username.equals(discovered.username, ignoreCase = true))
     }
 }

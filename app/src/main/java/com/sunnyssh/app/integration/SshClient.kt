@@ -15,7 +15,17 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.security.MessageDigest
 
-class SshException(message: String) : Exception(message)
+open class SshException(message: String) : Exception(message)
+
+/** Raised when a pinned host presents a different host key; never auto-accepted. */
+class HostKeyMismatchException(
+    val hostName: String,
+    val pinnedFingerprint: String,
+    val presentedFingerprint: String
+) : SshException(
+    "Host key verification failed for '$hostName': pinned $pinnedFingerprint, " +
+        "presented $presentedFingerprint. Connection refused."
+)
 
 interface SshExecutor {
     fun exec(host: HostConfig, key: VaultSecret, command: String): SshExecResult
@@ -76,10 +86,7 @@ class JschSshExecutor(
             } catch (e: JSchException) {
                 val presented = repo.presentedFingerprint
                 if (presented != null && presented != host.pinnedFingerprint) {
-                    throw SshException(
-                        "Host key verification failed for '${host.name}': pinned ${host.pinnedFingerprint}, " +
-                            "presented $presented. Connection refused."
-                    )
+                    throw HostKeyMismatchException(host.name, host.pinnedFingerprint, presented)
                 }
                 throw SshException("SSH connection to '${host.name}' failed: ${e.message ?: "connection error"}")
             }

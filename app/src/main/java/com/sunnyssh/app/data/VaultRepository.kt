@@ -50,6 +50,10 @@ class VaultRepository(
 
     fun find(id: String): VaultItem? = synchronized(lock) { items.firstOrNull { it.id == id } }
 
+    fun findSshKeyByFingerprint(fingerprint: String): VaultItem? = synchronized(lock) {
+        if (fingerprint.isBlank()) null else items.firstOrNull { it.kind == VaultKind.SSH_KEY && it.fingerprint == fingerprint }
+    }
+
     fun summary(): VaultSummary = synchronized(lock) {
         VaultSummary(
             sshKeys = items.count { it.kind == VaultKind.SSH_KEY },

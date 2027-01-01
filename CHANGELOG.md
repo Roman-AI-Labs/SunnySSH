@@ -8,7 +8,10 @@ First public release of the universal scoped gateway (replaces the earlier 1.x p
 
 ### Added
 
-- Four-step onboarding: plain-language security model, Tailscale IP detection, one-time gateway token, optional consent-based key discovery, read-only defaults, finish-and-start.
+- Consent-based SSH host discovery from `~/.ssh/config`, `known_hosts`, the app drop folder, and user-granted folders; each host shows alias, address, user, key-file reference, and matched key fingerprint, with explicit per-host approval and same-tap encrypted key import linked by fingerprint.
+- Host health cards with last successful connection, Test (`hostname; whoami`), read/full-shell toggles, first-use host-key confirmation/pinning, and loud changed-key warning with explicit "server was rebuilt, re-pin" flow.
+- `GET /hosts` returns discovered-but-not-approved hosts separately (`discovered_hosts`) with metadata only; `POST /ssh/{host}/exec` rejects unpinned hosts with `409 host_key_unpinned`.
+- Four-step onboarding: plain-language security model, Tailscale IP detection, one-time gateway token, optional consent-based host/key discovery, read-only defaults, finish-and-start.
 - Android Keystore-encrypted vault for SSH private keys (with optional passphrases), API keys, tokens and passwords; metadata-only listing with fingerprints/public keys.
 - Manual key add, in-app RSA-3072 SSH keypair generation, file import via Storage Access Framework, encrypted backup/restore (PBKDF2-HMAC-SHA256 + AES-256-GCM).
 - Consent-based key discovery from an app drop folder, Termux `~/.ssh` / `~/.config` when readable, and user-granted SAF folders; per-item approval only, no import-all.

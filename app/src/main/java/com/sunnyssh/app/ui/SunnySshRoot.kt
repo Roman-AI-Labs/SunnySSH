@@ -86,6 +86,7 @@ fun SunnySshRoot(viewModel: MainViewModel) {
     val generatedKey by viewModel.generatedKey.collectAsStateWithLifecycle()
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val hostProbe by viewModel.hostProbe.collectAsStateWithLifecycle()
+    val hostTest by viewModel.hostTest.collectAsStateWithLifecycle()
     val tailscaleIp by viewModel.tailscaleIp.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -167,7 +168,7 @@ fun SunnySshRoot(viewModel: MainViewModel) {
                             )
                             1 -> VaultScreen(viewModel, vaultItems, pendingImport, discoveryScan, ui)
                             2 -> ConnectorsScreen(viewModel, connectors, vaultItems, ui)
-                            3 -> ScopesScreen(viewModel, settings, hosts, vaultItems, hostProbe, ui)
+                            3 -> ScopesScreen(viewModel, settings, hosts, vaultItems, discoveryScan, hostProbe, hostTest, ui)
                             else -> SettingsScreen(
                                 viewModel = viewModel,
                                 settings = settings,

@@ -56,10 +56,11 @@ store-assets/                         Play icon 512×512 and feature graphic 102
 PRIVACY.md · SECURITY.md · CONTRIBUTING.md · CHANGELOG.md · LICENSE
 ```
 
-## Unit tests — 50 passed, 0 failed
+## Unit tests — 54 passed, 0 failed
 
 | Suite | Tests | Focus |
 |---|---|---|
+| `HostDiscoveryTest` | 4 | SSH config/known_hosts host discovery (alias/address/user/port/IdentityFile), metadata-only privacy, per-host approval importing host + encrypted key linked by fingerprint, persistence across restart, host-key pin/mismatch/re-pin health flow, audit entries, `GET /hosts` separate discovered list with no secrets, unpinned/mismatch exec gating |
 | `TokenAuthTest` | 3 | Token randomness, hash-only storage, exact Bearer verification, regenerate/revoke invalidation |
 | `VaultCryptoTest` | 4 | AES-256-GCM encrypt/decrypt round-trip, AAD binding, tamper failure; backup PBKDF2+AES-GCM round-trip/wrong passphrase; vault metadata has no secrets; encrypted backup/restore; duplicate/invalid key rejection |
 | `DiscoveryConsentTest` | 3 | Metadata-only listing (no secret values in candidates), no import without approval, single-item approval, unapproved material never stored, clear behavior, bounded directory scan, inaccessible source reporting, placeholder/env-reference/token-shaped values skipped |

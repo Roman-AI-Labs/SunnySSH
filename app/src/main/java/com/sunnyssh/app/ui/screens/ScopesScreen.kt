@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,15 +41,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.sunnyssh.app.core.ApiScope
 import com.sunnyssh.app.core.AppSettings
+import com.sunnyssh.app.core.DiscoveryScanResult
 import com.sunnyssh.app.core.HostConfig
 import com.sunnyssh.app.core.SshCommandPolicy
 import com.sunnyssh.app.core.VaultItem
 import com.sunnyssh.app.core.VaultKind
+import com.sunnyssh.app.ui.Format
 import com.sunnyssh.app.ui.HostProbeState
+import com.sunnyssh.app.ui.HostTestState
 import com.sunnyssh.app.ui.MainViewModel
 import com.sunnyssh.app.ui.UiState
 import com.sunnyssh.app.ui.components.ActionButton
 import com.sunnyssh.app.ui.components.Banner
+import com.sunnyssh.app.ui.components.HostDiscoverySection
 import com.sunnyssh.app.ui.components.MonoText
 import com.sunnyssh.app.ui.components.Pill
 import com.sunnyssh.app.ui.components.SunnyCard
@@ -61,12 +66,19 @@ fun ScopesScreen(
     settings: AppSettings,
     hosts: List<HostConfig>,
     vaultItems: List<VaultItem>,
+    discoveryScan: DiscoveryScanResult,
     hostProbe: HostProbeState,
+    hostTest: HostTestState,
     ui: UiState
 ) {
     var showHostEditor by remember { mutableStateOf(false) }
     var editingHost by remember { mutableStateOf<HostConfig?>(null) }
     var deleteHostTarget by remember { mutableStateOf<HostConfig?>(null) }
+    var showRepinDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(hostTest.mismatchPresented) {
+        if (!hostTest.mismatchPresented.isNullOrBlank()) showRepinDialog = true
+    }
 
     Column(
         modifier = Modifier
@@ -122,6 +134,16 @@ fun ScopesScreen(
             ActionButton("Add host", { editingHost = null; viewModel.clearHostProbe(); showHostEditor = true }, color = SunnyColors.Cyan, leading = Icons.Default.Add)
         }
 
+        SunnyCard(borderColor = SunnyColors.Cyan.copy(alpha = 0.35f)) {
+            HostDiscoverySection(
+                viewModel = viewModel,
+                scan = discoveryScan,
+                scanning = ui.scanningDiscovery,
+                showHeader = true,
+                showScanButton = true
+            )
+        }
+
         if (hosts.isEmpty()) {
             SunnyCard {
                 Text("No SSH hosts yet", style = MaterialTheme.typography.titleMedium, color = SunnyColors.Text)
@@ -136,11 +158,21 @@ fun ScopesScreen(
             }
         } else {
             hosts.forEach { host ->
-                HostCard(host, vaultItems, onEdit = {
-                    viewModel.clearHostProbe()
-                    editingHost = host
-                    showHostEditor = true
-                }, onDelete = { deleteHostTarget = host })
+                HostCard(
+                    host = host,
+                    vaultItems = vaultItems,
+                    testState = hostTest,
+                    onEdit = {
+                        viewModel.clearHostProbe()
+                        editingHost = host
+                        showHostEditor = true
+                    },
+                    onDelete = { deleteHostTarget = host },
+                    onTest = { viewModel.requestHostTest(host.id) },
+                    onShowRepin = { showRepinDialog = true },
+                    onReadScopeChange = { viewModel.updateHostScopes(host.id, it, host.fullShellScope) },
+                    onFullShellChange = { viewModel.updateHostScopes(host.id, host.readScope, it) }
+                )
             }
         }
 
@@ -183,19 +215,147 @@ fun ScopesScreen(
             dismissButton = { TextButton(onClick = { deleteHostTarget = null }) { Text("Cancel", color = SunnyColors.Muted) } }
         )
     }
+
+    hostTest.pendingPinFingerprint?.let { fingerprint ->
+        val hostId = hostTest.pendingPinHostId
+        if (hostId != null) {
+            AlertDialog(
+                onDismissRequest = { viewModel.clearPendingHostPin() },
+                containerColor = SunnyColors.SurfaceHigh,
+                icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = SunnyColors.Amber) },
+                title = {
+                    Text(
+                        "Confirm host key for ${hostTest.pendingPinHostName ?: "host"}",
+                        color = SunnyColors.Text,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column {
+                        Text(
+                            "First connection to this host presented this host key fingerprint. Confirm only if it matches your server.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SunnyColors.TextDim
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        MonoText(fingerprint, size = 12, color = SunnyColors.Amber)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "After you confirm, SunnySSH pins this fingerprint and runs the Test command 'hostname; whoami' through the broker.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SunnyColors.Muted
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.confirmHostPin(hostId, fingerprint) }) {
+                        Text("PIN & TEST", color = SunnyColors.Green, fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.clearPendingHostPin() }) {
+                        Text("Cancel", color = SunnyColors.Muted)
+                    }
+                }
+            )
+        }
+    }
+
+    val mismatchHostId = hostTest.mismatchHostId
+    val mismatchPresented = hostTest.mismatchPresented
+    if (showRepinDialog && mismatchPresented != null && mismatchHostId != null) {
+        AlertDialog(
+            onDismissRequest = { showRepinDialog = false },
+            containerColor = SunnyColors.SurfaceHigh,
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = SunnyColors.Red) },
+            title = {
+                Text(
+                    "HOST KEY CHANGED — re-pin?",
+                    color = SunnyColors.Red,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column {
+                    Text(
+                        "The server presented a different SSH host key than the one pinned for '${hostTest.mismatchHostName ?: "this host"}'. " +
+                            "This happens when a server is rebuilt, but it can also mean interception. Connection is blocked; nothing is auto-accepted.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SunnyColors.TextDim
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Pinned:", style = MaterialTheme.typography.labelMedium, color = SunnyColors.Muted)
+                    MonoText(hostTest.mismatchPinned ?: "—", size = 11, color = SunnyColors.Muted)
+                    Spacer(Modifier.height(4.dp))
+                    Text("Server presented:", style = MaterialTheme.typography.labelMedium, color = SunnyColors.Amber)
+                    MonoText(mismatchPresented, size = 11, color = SunnyColors.Amber)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Only re-pin if you trust that the server was rebuilt or its host key was legitimately replaced.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SunnyColors.Red
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRepinDialog = false
+                    viewModel.confirmHostRepin(mismatchHostId, mismatchPresented)
+                }) {
+                    Text("SERVER WAS REBUILT, RE-PIN", color = SunnyColors.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRepinDialog = false }) {
+                    Text("Cancel", color = SunnyColors.Muted)
+                }
+            }
+        )
+    }
 }
 
 @Composable
-private fun HostCard(host: HostConfig, vaultItems: List<VaultItem>, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun HostCard(
+    host: HostConfig,
+    vaultItems: List<VaultItem>,
+    testState: HostTestState,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onTest: () -> Unit,
+    onShowRepin: () -> Unit,
+    onReadScopeChange: (Boolean) -> Unit,
+    onFullShellChange: (Boolean) -> Unit
+) {
     val key = vaultItems.firstOrNull { it.id == host.keyId }
+    val testing = testState.loadingHostId == host.id
+    val mismatch = testState.mismatchHostId == host.id && !testState.mismatchPresented.isNullOrBlank()
     SunnyCard(padding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 MonoText(host.name, size = 15, weight = FontWeight.Bold)
-                Text("${host.username}@${host.hostname}:${host.port}", style = MaterialTheme.typography.bodySmall, color = SunnyColors.TextDim, maxLines = 1)
+                Text(
+                    "${host.username.ifBlank { "user not set" }}@${host.hostname}:${host.port}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SunnyColors.TextDim,
+                    maxLines = 1
+                )
             }
             if (!host.enabled) Pill("OFF", SunnyColors.Muted)
+            if (!host.isPinned) {
+                Spacer(Modifier.width(4.dp))
+                Pill("UNPINNED", SunnyColors.Amber)
+            }
+            if (mismatch) {
+                Spacer(Modifier.width(4.dp))
+                Pill("KEY CHANGED", SunnyColors.Red)
+            }
         }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Last success: ${host.lastSuccessMillis?.let { Format.dateTime(it) } ?: "Never"}",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (host.lastSuccessMillis != null) SunnyColors.Green else SunnyColors.Muted
+        )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Pill(if (host.readScope) "READ ON" else "READ OFF", if (host.readScope) SunnyColors.Green else SunnyColors.Muted)
@@ -203,14 +363,96 @@ private fun HostCard(host: HostConfig, vaultItems: List<VaultItem>, onEdit: () -
             if (host.fullShellScope) Pill("FULL SHELL ON", if (host.allowlistEnabled) SunnyColors.Amber else SunnyColors.Red)
         }
         Spacer(Modifier.height(8.dp))
-        Text("Key: ${key?.name ?: "MISSING"} ${key?.fingerprint ?: ""}", style = MaterialTheme.typography.bodySmall, color = if (key != null) SunnyColors.TextDim else SunnyColors.Red)
+        Text(
+            if (key != null) "Key: ${key.name} ${key.fingerprint}" else "Key: MISSING — Edit to choose a vault key.",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (key != null) SunnyColors.TextDim else SunnyColors.Red
+        )
         Spacer(Modifier.height(2.dp))
-        MonoText("Host key: ${host.pinnedFingerprint}", size = 10, color = SunnyColors.Muted, maxLines = 2)
+        MonoText(
+            if (host.isPinned) "Host key: ${host.pinnedFingerprint}" else "Host key: not pinned yet — tap Test to confirm",
+            size = 10,
+            color = if (host.isPinned) SunnyColors.Muted else SunnyColors.Amber,
+            maxLines = 2
+        )
+        if (mismatch) {
+            Spacer(Modifier.height(8.dp))
+            Banner(
+                title = "HOST KEY CHANGED",
+                text = "Pinned ${testState.mismatchPinned ?: "?"}\nServer presented ${testState.mismatchPresented ?: "?"}\nConnection blocked. If you rebuilt this server, confirm re-pin below.",
+                color = SunnyColors.Red,
+                background = SunnyColors.DangerBg,
+                icon = Icons.Default.Warning
+            )
+            Spacer(Modifier.height(6.dp))
+            ActionButton(
+                "Server was rebuilt, re-pin…",
+                onShowRepin,
+                outlined = true,
+                color = SunnyColors.Red,
+                leading = Icons.Default.Warning,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (testState.resultHostId == host.id && !testState.output.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SunnyColors.Bg,
+                border = BorderStroke(1.dp, SunnyColors.Green.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text("Test result", style = MaterialTheme.typography.labelMedium, color = SunnyColors.Green)
+                    Spacer(Modifier.height(3.dp))
+                    MonoText(testState.output.orEmpty(), size = 11, color = SunnyColors.Text)
+                }
+            }
+        }
+        if (testState.errorHostId == host.id && !testState.error.isNullOrBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Text(testState.error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = SunnyColors.Red)
+        }
+        if (testing) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(color = SunnyColors.Cyan, strokeWidth = 2.dp, modifier = Modifier.width(16.dp).height(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Testing connection (hostname; whoami)…", style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted)
+            }
+        }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ActionButton(
+                if (testing) "Testing…" else "Test",
+                onTest,
+                outlined = true,
+                enabled = !testing,
+                color = SunnyColors.Cyan,
+                leading = Icons.Default.Refresh,
+                modifier = Modifier.weight(1f)
+            )
             ActionButton("Edit", onEdit, outlined = true, color = SunnyColors.Cyan, modifier = Modifier.weight(1f))
-            ActionButton("Delete", onDelete, outlined = true, color = SunnyColors.Red, leading = Icons.Default.Delete, modifier = Modifier.weight(1f))
         }
+        Spacer(Modifier.height(6.dp))
+        ActionButton("Delete", onDelete, outlined = true, color = SunnyColors.Red, leading = Icons.Default.Delete, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        EditorToggle(
+            title = "Read scope",
+            subtitle = "Allow allowlisted read commands (default ON).",
+            checked = host.readScope,
+            onChange = onReadScopeChange
+        )
+        EditorToggle(
+            title = "Full shell opt-in",
+            subtitle = if (host.fullShellScope) {
+                if (host.allowlistEnabled) "Allowlist is still ON; turn it OFF in Edit to allow arbitrary commands." else "Arbitrary commands allowed. Use only with a least-privilege account."
+            } else {
+                "Off by default. Requires allowlist OFF in Edit to allow arbitrary commands."
+            },
+            checked = host.fullShellScope,
+            onChange = onFullShellChange
+        )
     }
 }
 
@@ -302,7 +544,7 @@ private fun HostEditorDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Pinned host key (SHA256 fingerprint)", style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted)
+                Text("Pinned host key (optional until first Test; SHA256 fingerprint)", style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted)
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = pinned, onValueChange = { pinned = it.trim().take(120); error = null },

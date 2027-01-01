@@ -3,6 +3,7 @@ package com.sunnyssh.app
 import com.sunnyssh.app.core.DiscoveryScanResult
 import com.sunnyssh.app.core.VaultKind
 import com.sunnyssh.app.data.DiscoverySession
+import com.sunnyssh.app.data.HostRepository
 import com.sunnyssh.app.data.VaultRepository
 import com.sunnyssh.app.integration.DiscoveryFile
 import com.sunnyssh.app.integration.KeyDiscovery
@@ -60,7 +61,8 @@ class DiscoveryConsentTest {
         val dir = Files.createTempDirectory("sunnyssh-discovery-consent").toFile()
         val store = FakeSecretStore()
         val vault = VaultRepository(store, File(dir, "vault_meta.json"))
-        val session = DiscoverySession(vault)
+        val hosts = HostRepository(File(dir, "hosts.json"))
+        val session = DiscoverySession(vault, hosts)
         session.replace(DiscoveryScanResult(candidates = scan.candidates, sources = listOf(scan.note)), scan.materials)
 
         // Scanning alone imports nothing.

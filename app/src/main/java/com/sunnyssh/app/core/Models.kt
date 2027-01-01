@@ -136,22 +136,37 @@ data class HostConfig(
     val readScope: Boolean = true,
     val allowlistEnabled: Boolean = true,
     val fullShellScope: Boolean = false,
-    val pinnedFingerprint: String,
-    val createdAtMillis: Long = 0L
+    val pinnedFingerprint: String = "",
+    val createdAtMillis: Long = 0L,
+    /** Timestamp of the last successful connection/test; persisted across restarts. */
+    val lastSuccessMillis: Long? = null
 ) {
-    /** Returns a user-readable validation error, or null when valid. */
-    fun validate(): String? {
+    val isPinned: Boolean get() = pinnedFingerprint.isNotBlank()
+
+    /**
+     * Returns a user-readable validation error, or null when valid.
+     * Discovered hosts from known_hosts may be imported before a user/key is known
+     * (allowIncomplete=true); manual editing still requires full connection details.
+     * A blank pinned fingerprint is valid until the first Test/connection pins it.
+     */
+    fun validate(requireConnectionDetails: Boolean = true): String? {
         if (!isValidSlug(name)) return "Host name must be 2-32 lowercase letters, digits, '-' or '_'."
         if (hostname.isBlank() || hostname.length > 253 || hostname.any { it.isWhitespace() } || hostname.contains("/") || hostname.contains("@")) {
             return "Hostname must be a hostname or IP address without scheme, path or spaces."
         }
         if (port !in 1..65535) return "Port must be between 1 and 65535."
-        if (username.isBlank() || username.length > 64 || username.any { it.isWhitespace() }) {
-            return "SSH username is required and cannot contain spaces."
+        if (requireConnectionDetails) {
+            if (username.isBlank() || username.length > 64 || username.any { it.isWhitespace() }) {
+                return "SSH username is required and cannot contain spaces."
+            }
+            if (keyId.isBlank()) return "Choose an SSH key from the vault."
+        } else {
+            if (username.length > 64 || username.any { it.isWhitespace() }) {
+                return "SSH username cannot contain spaces."
+            }
         }
-        if (keyId.isBlank()) return "Choose an SSH key from the vault."
-        if (!isValidHostFingerprint(pinnedFingerprint)) {
-            return "Pin the host key fingerprint (probe the host or paste SHA256:...)."
+        if (pinnedFingerprint.isNotBlank() && !isValidHostFingerprint(pinnedFingerprint)) {
+            return "Host key fingerprint must be SHA256: followed by 43 base64 characters."
         }
         if (!allowlistEnabled && !fullShellScope) {
             return "Turning the command allowlist off requires the full-shell opt-in scope."
@@ -265,9 +280,33 @@ data class DiscoverySourceNote(
     val note: String
 )
 
+/**
+ * Metadata-only SSH host discovered from ~/.ssh/config or known_hosts.
+ * It never contains private key material or secrets. [keyCandidateId] points
+ * at a [DiscoveryCandidate] in the same scan when an IdentityFile was matched.
+ */
+data class DiscoveredHost(
+    val id: String,
+    val alias: String,
+    val slug: String,
+    val hostname: String,
+    val port: Int = 22,
+    val username: String = "",
+    val identityFile: String? = null,
+    val keyCandidateId: String? = null,
+    val keyName: String? = null,
+    val keyFingerprint: String? = null,
+    val keyEncrypted: Boolean = false,
+    val source: String,
+    val sourceFile: String = "",
+    val fromKnownHosts: Boolean = false,
+    val note: String? = null
+)
+
 data class DiscoveryScanResult(
     val candidates: List<DiscoveryCandidate> = emptyList(),
-    val sources: List<DiscoverySourceNote> = emptyList()
+    val sources: List<DiscoverySourceNote> = emptyList(),
+    val hosts: List<DiscoveredHost> = emptyList()
 )
 
 // ---------------------------------------------------------------------------

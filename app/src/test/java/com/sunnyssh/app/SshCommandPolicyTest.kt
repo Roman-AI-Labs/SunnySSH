@@ -111,7 +111,8 @@ class SshCommandPolicyTest {
         assertNotNull(valid.copy(port = 0).validate())
         assertNotNull(valid.copy(username = "").validate())
         assertNotNull(valid.copy(keyId = "").validate())
-        assertNotNull(valid.copy(pinnedFingerprint = "").validate())
+        // Unpinned hosts are valid until the first Test confirms and pins the host key.
+        assertNull(valid.copy(pinnedFingerprint = "").validate())
         assertNotNull(valid.copy(pinnedFingerprint = "MD5:aa:bb").validate())
         assertNotNull(valid.copy(allowlistEnabled = false, fullShellScope = false).validate())
         assertNull(valid.copy(allowlistEnabled = false, fullShellScope = true).validate())

@@ -294,7 +294,7 @@ Ways to add a credential:
 - **Paste manually** — API key, token, password, or SSH private key.
 - **Generate SSH key** — creates an RSA-3072 keypair on the phone; copy the public key to your server.
 - **Import from file** — uses Android's document picker; no broad storage permission needed.
-- **Discover keys** — scans only when you ask, shows metadata/fingerprints first, and requires an explicit **Approve & import** for each item. There is no import-all, and existing keys are never copied automatically.
+- **Discover hosts & keys** — SunnySSH scans Termux's `~/.ssh/config` and `known_hosts` (when readable), its drop folder, and folders you grant. **Found on this device** lists SSH hosts with alias, address, user, and key-file reference; each host and key requires an explicit tap to approve. Approving a host also imports its matched `IdentityFile` into the encrypted vault and links it by fingerprint. There is no import-all, and existing keys are never copied automatically.
 
 **Encrypted backup:** Vault → **Encrypted backup / restore**. Export is protected by a passphrase you choose (PBKDF2 + AES-256-GCM). Keep the passphrase safe; if you lose it, the backup cannot be recovered. Android cloud backup is disabled.
 
@@ -318,6 +318,8 @@ Default host policy:
 - **Read scope ON**, **allowlist ON**, **full shell OFF**.
 - Only the safe-read allowlist is allowed.
 - Full shell requires **two deliberate switches**: full-shell opt-in ON and command allowlist OFF. Both show red warnings.
+
+Each host card shows the last successful connection, a **Test** button, and read/full-shell toggles. The first Test probes the server's host key and asks you to confirm the fingerprint before pinning it and running `hostname; whoami`. If a pinned host key ever changes, SunnySSH blocks the connection and shows a loud warning with an explicit **"Server was rebuilt, re-pin"** confirmation flow — it never auto-accepts a changed key.
 
 ### Discovery with consent
 

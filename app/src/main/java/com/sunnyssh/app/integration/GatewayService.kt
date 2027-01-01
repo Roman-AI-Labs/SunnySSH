@@ -11,6 +11,7 @@ import com.sunnyssh.app.core.ConnectorHttpMethod
 import com.sunnyssh.app.core.ConnectorPolicy
 import com.sunnyssh.app.core.ConnectorPolicyException
 import com.sunnyssh.app.core.DeviceInfo
+import com.sunnyssh.app.core.DiscoveredHost
 import com.sunnyssh.app.core.ServerInfo
 import com.sunnyssh.app.core.SshCommandPolicy
 import com.sunnyssh.app.core.VaultKind
@@ -39,6 +40,7 @@ class GatewayService(
     private val connectors: ConnectorRepository,
     private val sshExecutor: SshExecutor,
     private val connectorExecutor: ConnectorHttpExecutor,
+    private val discoveredHostsProvider: () -> List<DiscoveredHost> = { emptyList() },
     private val auditCountProvider: () -> Int = { 0 },
     private val deviceInfo: () -> DeviceInfo,
     private val clock: () -> Long = System::currentTimeMillis
@@ -137,6 +139,14 @@ class GatewayService(
 
     override fun hosts(): JsonObject {
         val list = hosts.list()
+        val pending = discoveredHostsProvider().filterNot { discovered ->
+            list.any { host ->
+                host.name.equals(discovered.slug, ignoreCase = true) ||
+                    (host.hostname.equals(discovered.hostname, ignoreCase = true) &&
+                        host.port == discovered.port &&
+                        (discovered.username.isBlank() || host.username.equals(discovered.username, ignoreCase = true)))
+            }
+        }
         return buildJsonObject {
             put("ok", true)
             put("count", list.size)
@@ -156,10 +166,29 @@ class GatewayService(
                         put("full_shell", h.fullShellScope)
                     })
                     put("pinned_fingerprint", h.pinnedFingerprint)
+                    put("host_key_pinned", h.isPinned)
+                    putOrNull("last_success_at", h.lastSuccessMillis?.let { com.sunnyssh.app.core.isoTime(it) })
                     put("allowlist_commands", buildJsonArray {
                         SshCommandPolicy.allowlistedCommands().forEach { add(JsonPrimitive(it)) }
                     })
                     put("exec_endpoint", "/ssh/${h.name}/exec")
+                })
+            })
+            put("discovered_count", pending.size)
+            put("discovered_hosts", buildJsonArray {
+                for (d in pending) add(buildJsonObject {
+                    put("alias", d.alias)
+                    put("hostname", d.hostname)
+                    put("port", d.port)
+                    put("username", d.username)
+                    putOrNull("identity_file", d.identityFile)
+                    putOrNull("key_name", d.keyName)
+                    putOrNull("key_fingerprint", d.keyFingerprint)
+                    put("key_encrypted", d.keyEncrypted)
+                    put("source", d.source)
+                    put("from_known_hosts", d.fromKnownHosts)
+                    putOrNull("note", d.note)
+                    put("approved", false)
                 })
             })
         }
@@ -208,6 +237,13 @@ class GatewayService(
         if (!decision.allowed) {
             throw GatewayException(403, "command_not_allowed", decision.reason ?: "Command denied by host policy.")
         }
+        if (!host.isPinned) {
+            throw GatewayException(
+                409,
+                "host_key_unpinned",
+                "Host '$hostName' has no pinned host key yet. Open SunnySSH → Scopes → Test to confirm and pin the host key first."
+            )
+        }
         val keyItem = vault.find(host.keyId)
             ?: throw GatewayException(409, "ssh_key_missing", "The SSH key for host '$hostName' is missing from the vault.")
         if (keyItem.kind != VaultKind.SSH_KEY) {
@@ -217,13 +253,16 @@ class GatewayService(
             ?: throw GatewayException(409, "ssh_key_missing", "The SSH key for host '$hostName' could not be decrypted.")
         val result = try {
             sshExecutor.exec(host, secret, command.trim())
+        } catch (e: HostKeyMismatchException) {
+            throw GatewayException(502, "host_key_mismatch", e.message ?: "Host key verification failed.")
         } catch (e: SshException) {
             val message = e.message ?: "SSH execution failed."
             val code = if (message.contains("Host key verification failed", ignoreCase = true)) "host_key_mismatch" else "ssh_error"
             throw GatewayException(502, code, message)
         }
+        val updated = hosts.recordSuccess(host.id, clock()) ?: host
         val detail = "host=${host.name} mode=${decision.mode} exit=${result.exitCode} duration_ms=${result.durationMs}"
-        return SshOutcome(host, decision.mode ?: "read", result, detail)
+        return SshOutcome(updated, decision.mode ?: "read", result, detail)
     }
 
     override fun apiCall(

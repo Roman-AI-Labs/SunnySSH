@@ -1,5 +1,6 @@
 package com.sunnyssh.app.integration
 
+import com.sunnyssh.app.core.DiscoveredHost
 import com.sunnyssh.app.core.DiscoveryCandidate
 import com.sunnyssh.app.core.DiscoverySourceNote
 import com.sunnyssh.app.core.VaultKind
@@ -20,7 +21,8 @@ data class DiscoveredMaterial(val value: String)
 data class DirectoryScan(
     val candidates: List<DiscoveryCandidate>,
     val materials: Map<String, DiscoveredMaterial>,
-    val note: DiscoverySourceNote
+    val note: DiscoverySourceNote,
+    val hosts: List<DiscoveredHost> = emptyList()
 )
 
 /**
@@ -73,13 +75,22 @@ object KeyDiscovery {
         return lower.contains("config") || lower.contains("credential") || lower.contains("secret")
     }
 
-    fun isCandidateFileName(fileName: String): Boolean =
-        isPrivateKeyCandidateName(fileName) || isConfigCandidateName(fileName) || fileName.lowercase().endsWith(".pub")
+    fun isSshConfigFileName(fileName: String): Boolean {
+        val lower = fileName.lowercase()
+        return lower == "config" || lower == "ssh_config" || lower.endsWith(".sshconfig")
+    }
 
-    fun scanFiles(files: List<DiscoveryFile>, sourceLabel: String): DirectoryScan {
+    fun isKnownHostsFileName(fileName: String): Boolean = fileName.lowercase() == "known_hosts"
+
+    fun isCandidateFileName(fileName: String): Boolean =
+        isPrivateKeyCandidateName(fileName) || isConfigCandidateName(fileName) ||
+            fileName.lowercase().endsWith(".pub") || isKnownHostsFileName(fileName)
+
+    fun scanFiles(files: List<DiscoveryFile>, sourceLabel: String, parseSshHosts: Boolean = true): DirectoryScan {
         val candidates = mutableListOf<DiscoveryCandidate>()
         val materials = mutableMapOf<String, DiscoveredMaterial>()
         val pubKeys = mutableMapOf<String, String>()
+        val keyCandidatesByFile = mutableMapOf<String, DiscoveryCandidate>()
         var scanned = 0
         var unreadable = 0
 
@@ -127,9 +138,16 @@ object KeyDiscovery {
                         source = sourceLabel,
                         fileName = file.name
                     )
-                    if (candidates.none { it.id == candidate.id }) {
-                        candidates.add(candidate.copy(encrypted = inspection.encrypted))
+                    val stored = if (candidates.none { it.id == candidate.id }) {
+                        val added = candidate.copy(encrypted = inspection.encrypted)
+                        candidates.add(added)
                         materials[candidate.id] = DiscoveredMaterial(text.trim() + "\n")
+                        added
+                    } else {
+                        candidates.firstOrNull { it.id == candidate.id }
+                    }
+                    if (stored != null) {
+                        keyCandidatesByFile.putIfAbsent(file.name.lowercase(), stored)
                     }
                 }
                 continue
@@ -167,16 +185,134 @@ object KeyDiscovery {
                 }
             }
         }
+        val hosts = if (parseSshHosts) parseHostsFromFiles(files, sourceLabel, keyCandidatesByFile) else emptyList()
+        val scannedCount = maxOf(scanned, files.count { isSshConfigFileName(it.name) || isKnownHostsFileName(it.name) })
         val note = when {
-            unreadable > 0 && candidates.isEmpty() -> "Scanned $scanned file(s); $unreadable could not be read."
-            candidates.isEmpty() -> "No importable SSH keys or credential entries found in $scanned file(s)."
-            else -> "Found ${candidates.size} item(s) across $scanned file(s). Nothing is imported until you approve each item."
+            unreadable > 0 && candidates.isEmpty() && hosts.isEmpty() -> "Scanned $scannedCount file(s); $unreadable could not be read."
+            candidates.isEmpty() && hosts.isEmpty() -> "No importable SSH keys, SSH hosts or credential entries found in $scannedCount file(s)."
+            else -> {
+                val keyText = if (candidates.isEmpty()) "" else "${candidates.size} key/credential item(s)"
+                val hostText = if (hosts.isEmpty()) "" else "${hosts.size} SSH host(s)"
+                val found = listOf(keyText, hostText).filter { it.isNotEmpty() }.joinToString(" and ")
+                "Found $found across $scannedCount file(s). Nothing is imported until you approve each item."
+            }
         }
-        return DirectoryScan(candidates, materials, DiscoverySourceNote(sourceLabel, accessible = true, note = note))
+        return DirectoryScan(candidates, materials, DiscoverySourceNote(sourceLabel, accessible = true, note = note), hosts)
+    }
+
+    private fun parseHostsFromFiles(
+        files: List<DiscoveryFile>,
+        sourceLabel: String,
+        keyCandidatesByFile: Map<String, DiscoveryCandidate>
+    ): List<DiscoveredHost> {
+        val result = mutableListOf<DiscoveredHost>()
+        val seenIds = mutableSetOf<String>()
+        val seenHostnames = mutableSetOf<String>()
+        val seenAliases = mutableSetOf<String>()
+        fun keyFor(identityFile: String?): DiscoveryCandidate? {
+            if (identityFile.isNullOrBlank()) return null
+            val base = File(identityFile).name.lowercase()
+            return keyCandidatesByFile[base]
+        }
+        for (file in files) {
+            if (!isSshConfigFileName(file.name)) continue
+            val bytes = safeRead(file) ?: continue
+            val text = String(bytes, Charsets.UTF_8)
+            for (parsed in SshHostDiscovery.parseConfig(text)) {
+                val identityFile = parsed.identityFiles.firstOrNull()
+                val matchedKey = parsed.identityFiles.asSequence().mapNotNull { keyFor(it) }.firstOrNull()
+                val id = SshHostDiscovery.hostId(
+                    source = sourceLabel,
+                    sourceFile = file.name,
+                    alias = parsed.alias,
+                    hostname = parsed.hostname,
+                    port = parsed.port,
+                    username = parsed.username,
+                    identityFile = identityFile,
+                    fromKnownHosts = false
+                )
+                if (!seenIds.add(id)) continue
+                seenHostnames.add(parsed.hostname.lowercase())
+                seenAliases.add(parsed.alias.lowercase())
+                val note = when {
+                    identityFile == null -> "No IdentityFile in SSH config; link a vault key after import."
+                    matchedKey == null -> "IdentityFile '$identityFile' was not found in the scanned files."
+                    else -> null
+                }
+                result.add(
+                    DiscoveredHost(
+                        id = id,
+                        alias = parsed.alias,
+                        slug = SshHostDiscovery.hostSlug(parsed.alias),
+                        hostname = parsed.hostname,
+                        port = parsed.port,
+                        username = parsed.username,
+                        identityFile = identityFile,
+                        keyCandidateId = matchedKey?.id,
+                        keyName = matchedKey?.name,
+                        keyFingerprint = matchedKey?.fingerprint,
+                        keyEncrypted = matchedKey?.encrypted ?: false,
+                        source = sourceLabel,
+                        sourceFile = file.name,
+                        fromKnownHosts = false,
+                        note = note
+                    )
+                )
+            }
+        }
+
+        for (file in files) {
+            if (!isKnownHostsFileName(file.name)) continue
+            val bytes = safeRead(file) ?: continue
+            val text = String(bytes, Charsets.UTF_8)
+            for (entry in SshHostDiscovery.parseKnownHosts(text)) {
+                val lower = entry.hostname.lowercase()
+                if (lower in seenHostnames || lower in seenAliases) continue
+                val id = SshHostDiscovery.hostId(
+                    source = sourceLabel,
+                    sourceFile = file.name,
+                    alias = entry.hostname,
+                    hostname = entry.hostname,
+                    port = entry.port,
+                    username = "",
+                    identityFile = null,
+                    fromKnownHosts = true
+                )
+                if (!seenIds.add(id)) continue
+                seenHostnames.add(lower)
+                seenAliases.add(lower)
+                result.add(
+                    DiscoveredHost(
+                        id = id,
+                        alias = entry.hostname,
+                        slug = SshHostDiscovery.hostSlug(entry.hostname),
+                        hostname = entry.hostname,
+                        port = entry.port,
+                        username = "",
+                        identityFile = null,
+                        keyCandidateId = null,
+                        keyName = null,
+                        keyFingerprint = null,
+                        keyEncrypted = false,
+                        source = sourceLabel,
+                        sourceFile = file.name,
+                        fromKnownHosts = true,
+                        note = "Found in known_hosts; user and key are not in SSH config — edit after import."
+                    )
+                )
+            }
+        }
+        return result
     }
 
     /** Scans a directory recursively with bounded depth/files; symlinks and huge files are skipped. */
-    fun scanDirectory(root: File, sourceLabel: String, maxDepth: Int = 4, maxFiles: Int = 400): DirectoryScan {
+    fun scanDirectory(
+        root: File,
+        sourceLabel: String,
+        maxDepth: Int = 4,
+        maxFiles: Int = 400,
+        parseSshHosts: Boolean = true
+    ): DirectoryScan {
         if (!root.exists()) {
             return DirectoryScan(
                 candidates = emptyList(),
@@ -246,7 +382,7 @@ object KeyDiscovery {
                 note = DiscoverySourceNote(sourceLabel, accessible = false, note = "Permission denied while scanning. Use Grant folder or Import file.")
             )
         }
-        return scanFiles(files, sourceLabel)
+        return scanFiles(files, sourceLabel, parseSshHosts)
     }
 
     private fun safeRead(file: DiscoveryFile): ByteArray? {

@@ -145,7 +145,7 @@ No sensitive/restricted permissions (no storage, location, contacts, camera, mic
 - [ ] Back up upload keystore/password outside the repo; confirm `git status` shows no `keystore.properties`, `*.jks`, `local.properties`, build outputs or test artifacts.
 - [x] Build signed `app-release.aab` with `./gradlew :app:bundleRelease`; verify with `jarsigner -verify` (or Play Console upload).
 - [ ] Smoke-test the signed release APK on a physical device (onboarding, token, server start/stop, one SSH exec and one connector call, Kill switch).
-- [x] Run unit tests (`50 passed`, 0 failed) with `./gradlew :app:testDebugUnitTest`.
+- [x] Run unit tests (`54 passed`, 0 failed) with `./gradlew :app:testDebugUnitTest`.
 - [ ] Install/test the release APK on at least one Android 8–10 device, one Android 13–15 device, and Android 16 (target SDK 36 behavior).
 - [ ] Run Play Pre-launch report; resolve crashes/accessibility findings.
 - [ ] Capture 4+ clean phone screenshots and upload icon/feature graphic.

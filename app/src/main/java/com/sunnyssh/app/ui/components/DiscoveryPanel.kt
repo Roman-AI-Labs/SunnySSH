@@ -61,15 +61,15 @@ fun DiscoveryPanel(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            "Discovery reads candidate files only to show name, type and fingerprint. Secret values are never displayed. " +
-                "Every import needs your explicit approval — there is no import-all.",
+            "Discovery reads SSH config/known_hosts and candidate files only to show host metadata, key file references, names and fingerprints. " +
+                "Secret values are never displayed. Every import needs your explicit approval — there is no import-all.",
             style = MaterialTheme.typography.bodySmall,
             color = SunnyColors.TextDim
         )
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             ActionButton(
-                text = if (scanning) "Scanning…" else "Scan locations",
+                text = if (scanning) "Scanning…" else "Scan hosts & keys",
                 onClick = { viewModel.scanDiscovery() },
                 enabled = !scanning,
                 color = SunnyColors.Amber,
@@ -90,7 +90,7 @@ fun DiscoveryPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(color = SunnyColors.Amber, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Scanning app drop folder, Termux paths (if readable) and granted folders…", style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted)
+                Text("Scanning SSH config, known_hosts, app drop folder, Termux paths (if readable) and granted folders…", style = MaterialTheme.typography.bodySmall, color = SunnyColors.Muted)
             }
         }
         if (scan.sources.isNotEmpty() && !compact) {
@@ -108,10 +108,19 @@ fun DiscoveryPanel(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
+        HostDiscoverySection(viewModel, scan, scanning)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Found keys & credentials",
+            style = MaterialTheme.typography.titleMedium,
+            color = SunnyColors.Amber,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
         if (scan.candidates.isEmpty()) {
             Text(
-                "No candidates to approve yet. Scan, grant a folder, or add keys manually in the Vault.",
+                "No key or credential candidates to approve yet. Scan, grant a folder, or add keys manually in the Vault.",
                 style = MaterialTheme.typography.bodySmall,
                 color = SunnyColors.Muted
             )

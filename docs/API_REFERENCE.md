@@ -123,7 +123,36 @@ Lists connectors: name, label, template, base URL, auth type, header name/userna
 
 ### `GET /hosts` — scope `hosts`
 
-Lists hosts: name, hostname, port, username, vault key **name + public fingerprint**, enabled, scopes (`read`, `allowlist`, `full_shell`), pinned host-key fingerprint, allowlist commands, and exec endpoint. No private keys.
+Lists approved hosts: name, hostname, port, username, vault key **name + public fingerprint**, enabled, scopes (`read`, `allowlist`, `full_shell`), pinned host-key fingerprint (`host_key_pinned`), last successful connection (`last_success_at`), allowlist commands, and exec endpoint. No private keys or credential values.
+
+The response also returns discovered-but-not-approved hosts separately:
+
+```json
+{
+  "ok": true,
+  "count": 1,
+  "hosts": [ ... approved hosts ... ],
+  "discovered_count": 2,
+  "discovered_hosts": [
+    {
+      "alias": "gpu",
+      "hostname": "192.0.2.10",
+      "port": 2222,
+      "username": "alice",
+      "identity_file": "~/.ssh/id_ed25519",
+      "key_name": "id_ed25519",
+      "key_fingerprint": "SHA256:…",
+      "key_encrypted": false,
+      "source": "Termux ~/.ssh",
+      "from_known_hosts": false,
+      "note": null,
+      "approved": false
+    }
+  ]
+}
+```
+
+Discovered hosts are metadata only (from SSH config / known_hosts) and never include private key material. They disappear from `discovered_hosts` after explicit approval in the app. `GET /hosts` does not import anything.
 
 ### `GET /scopes` — scope `scopes`
 
@@ -161,7 +190,8 @@ curl -sS -X POST "$SUNNYSSH_URL/ssh/thinkcentre/exec" \
 
 - Non-zero remote exit codes are still `200` with `exit_code` set; SSH transport/auth/host-key errors are `502`.
 - Audit detail records host, mode, exit code and duration — **not the command**.
-- `403 command_not_allowed` when host policy denies; `403 host_disabled`; `404 host_not_found`; `409 ssh_key_missing`; `502 host_key_mismatch` / `ssh_error`.
+- `403 command_not_allowed` when host policy denies; `403 host_disabled`; `404 host_not_found`; `409 ssh_key_missing`; `409 host_key_unpinned` (open Scopes → Test to confirm and pin the first host key); `502 host_key_mismatch` / `ssh_error`.
+- A changed host key is never auto-accepted. The API returns `502 host_key_mismatch`; the user must confirm the explicit "Server was rebuilt, re-pin" flow in the app.
 
 ### `POST /api/{connector}/call` — scope `api.call` + connector scopes
 

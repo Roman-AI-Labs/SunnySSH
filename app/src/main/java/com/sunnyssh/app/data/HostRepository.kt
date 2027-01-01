@@ -32,8 +32,8 @@ class HostRepository(
 
     fun findById(id: String): HostConfig? = synchronized(lock) { hosts.firstOrNull { it.id == id } }
 
-    fun upsert(config: HostConfig): HostConfig {
-        config.validate()?.let { throw IllegalArgumentException(it) }
+    fun upsert(config: HostConfig, allowIncomplete: Boolean = false): HostConfig {
+        config.validate(requireConnectionDetails = !allowIncomplete)?.let { throw IllegalArgumentException(it) }
         synchronized(lock) {
             val conflict = hosts.firstOrNull { it.id != config.id && it.name.equals(config.name, ignoreCase = true) }
             if (conflict != null) throw IllegalArgumentException("A host named '${config.name}' already exists.")
@@ -42,6 +42,18 @@ class HostRepository(
             saveLocked()
             publishLocked()
             return config
+        }
+    }
+
+    fun recordSuccess(id: String, millis: Long): HostConfig? {
+        synchronized(lock) {
+            val idx = hosts.indexOfFirst { it.id == id }
+            if (idx < 0) return null
+            val updated = hosts[idx].copy(lastSuccessMillis = millis)
+            hosts[idx] = updated
+            saveLocked()
+            publishLocked()
+            return updated
         }
     }
 
@@ -100,9 +112,10 @@ class HostRepository(
                         allowlistEnabled = o.bool("allowlist_enabled") ?: true,
                         fullShellScope = o.bool("full_shell_scope") ?: false,
                         pinnedFingerprint = pinned,
-                        createdAtMillis = o.long("created_at") ?: 0L
+                        createdAtMillis = o.long("created_at") ?: 0L,
+                        lastSuccessMillis = o.long("last_success_at")
                     )
-                    if (host.validate() == null) hosts.add(host)
+                    if (host.validate(requireConnectionDetails = false) == null) hosts.add(host)
                 }
             } catch (_: Exception) {
                 hosts.clear()
@@ -125,6 +138,7 @@ class HostRepository(
             put("full_shell_scope", h.fullShellScope)
             put("pinned_fingerprint", h.pinnedFingerprint)
             put("created_at", h.createdAtMillis)
+            if (h.lastSuccessMillis != null) put("last_success_at", h.lastSuccessMillis) else put("last_success_at", kotlinx.serialization.json.JsonNull)
         }
 
         private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
