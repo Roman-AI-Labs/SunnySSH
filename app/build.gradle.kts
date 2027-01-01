@@ -124,7 +124,7 @@ dependencies {
     // JSch optional crypto provider: enables Ed25519/Ed448 keys on Android (modern ssh-keygen default).
     implementation("org.bouncycastle:bcprov-jdk18on:1.86")
     // Connector HTTP calls (GET/POST/PUT/PATCH/DELETE without HttpURLConnection PATCH limits).
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
