@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SunnySSH</string>
+    <string name="notification_channel_name">SunnySSH API gateway</string>
+    <string name="notification_channel_description">Keeps the Tailscale-only SunnySSH API server running in the background.</string>
+    <string name="notification_title">SunnySSH API</string>
+</resources>
