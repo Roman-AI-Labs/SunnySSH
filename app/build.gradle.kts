@@ -122,7 +122,7 @@ dependencies {
     // SSH broker: pure-Java SSH2 client with OpenSSH/PKCS#8 key support.
     implementation("com.github.mwiede:jsch:2.28.10")
     // JSch optional crypto provider: enables Ed25519/Ed448 keys on Android (modern ssh-keygen default).
-    implementation("org.bouncycastle:bcprov-jdk18on:1.86")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     // Connector HTTP calls (GET/POST/PUT/PATCH/DELETE without HttpURLConnection PATCH limits).
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
