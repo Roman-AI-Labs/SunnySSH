@@ -10,6 +10,15 @@ SunnySSH is vendor-neutral: it has no trading, exchange, or AI-provider-specific
 
 ---
 
+## Screenshots
+
+| Dashboard | Connected to Muse |
+|---|---|
+| <img src="docs/screenshots/dashboard.jpg" alt="SunnySSH dashboard showing the API server online, the kill switch, and the encrypted vault" width="320"> | <img src="docs/screenshots/muse-connected.jpg" alt="Muse chat with Sunny confirming a connection to a ThinkCentre host through SunnySSH" width="320"> |
+| **Dashboard** — the gateway at a glance. See whether the Sunny API server is online, share its Tailscale-only URL with your assistant, hit the one-tap **Kill switch** to revoke the token and stop the server, and check how many vault items and SSH hosts are configured. | **Connected to Muse** — SunnySSH in action. Muse's assistant **Sunny** reaches a ThinkCentre host running Ollama (`gemma4:e2b`) through SunnySSH, confirms the connection, and relays the model's reply — all without ever seeing the SSH key or gateway token. |
+
+---
+
 ## How it works
 
 ```
