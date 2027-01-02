@@ -1,16 +1,35 @@
-# SunnySSH
+# SunnySSH ☀️
 
-**A private keyholder and doorman for your AI assistant — running on your Android phone.**
+### Give your AI assistant superpowers — without giving away your keys.
 
-SunnySSH lets your assistant (for example **Muse**, a **Grok bot**, or any script you build) safely use your SSH servers and web services without ever handing over your passwords or private keys. Your keys stay encrypted on your phone. Your assistant asks for a specific job over your private Tailscale network; SunnySSH checks your rules, performs the job using the stored credential, and returns only the result.
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Platform: Android 8+](https://img.shields.io/badge/platform-Android%208%2B-3ddc84.svg)](#-what-you-need)
+[![No trackers](https://img.shields.io/badge/trackers-0-brightgreen.svg)](#-safety-privacy-and-control)
+[![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-orange.svg)](CHANGELOG.md)
 
-> **The simple version:** Think of SunnySSH as a trusted concierge with a locked key cabinet. Your assistant can ask the concierge to check a server or turn on a light, but it never gets the keys to the cabinet.
+**Your AI assistant can write code, answer questions, and plan your day. SunnySSH gives it hands.**
 
-SunnySSH is vendor-neutral: it has no trading, exchange, or AI-provider-specific logic. Any service is just an SSH host or HTTP connector you add yourself.
+It's a free, open-source Android app that turns your phone into a secure, pocket-sized gateway between your AI assistant (like **Muse**, a **Grok bot**, or anything you build) and the computers and services you own. Your bot can check a server, restart a service, read a sensor, or call an API — **without ever being handed your passwords, private keys, or tokens.**
+
+> **Think of it like a hotel concierge with a locked key cabinet.** Your assistant walks up and asks, "Can you check on room 12?" The concierge checks the rules, uses the key from the cabinet, and comes back with the answer. The assistant never touches the keys, and never even sees the cabinet.
 
 ---
 
-## Screenshots
+## ⚡ The superpowers it gives your bot
+
+| Superpower | What it means in plain English |
+|---|---|
+| **🦾 Hands on your servers** | Your bot can run safe, approved commands on your SSH machines — check uptime, disk space, logs — while your SSH key stays locked on your phone. |
+| **🔌 A remote control for your services** | Connect Home Assistant, GitHub, OctoPrint, Radarr, Sonarr, ntfy, or any HTTP API once. Your bot can use them through SunnySSH, with your API keys injected behind the scenes. |
+| **🔐 A vault that never gives up its secrets** | Keys, tokens, and passwords are encrypted with your phone's hardware-backed Android Keystore. No API call, log, or backup ever returns them. Your bot asks for *actions*, not credentials. |
+| **🛑 A big red kill switch** | One tap revokes your bot's token and shuts the server down instantly. Your vault, hosts, and connectors stay safe. Reconnect only when *you* say so. |
+| **🧑‍⚖️ A strict bouncer** | Read-only by default. Every action needs permission. Dangerous commands are blocked unless you deliberately unlock them. Every request is written to an audit log. |
+| **🕵️ Invisible to the internet** | SunnySSH only answers on your private Tailscale network. No public ports, no cloud account, no subscription, no analytics, no ads. Your data never leaves your devices. |
+| **🤝 Works with any bot** | No proprietary plugin. It speaks plain HTTP + JSON, so Muse, Grok bots, custom scripts, OpenAPI tools, or an MCP wrapper can all use it. |
+
+---
+
+## 📸 Screenshots
 
 | Dashboard | Connected to Muse |
 |---|---|
@@ -19,7 +38,7 @@ SunnySSH is vendor-neutral: it has no trading, exchange, or AI-provider-specific
 
 ---
 
-## How it works
+## 🧠 How it works
 
 ```
    Muse / Grok bot / any tool you trust
@@ -43,20 +62,22 @@ SunnySSH is vendor-neutral: it has no trading, exchange, or AI-provider-specific
     opt-in full shell)    OctoPrint, Radarr, ntfy…)
 ```
 
-**Core promise:** your credentials stay in an Android Keystore-encrypted vault on the phone. The assistant never receives a key, password, or token from your vault. Every request is scoped, rate-limited, logged, and revocable.
+**The core promise:** your credentials stay in an Android Keystore-encrypted vault on the phone. The assistant never receives a key, password, or token from your vault. Every request is scoped, rate-limited, logged, and revocable.
+
+SunnySSH is vendor-neutral: it has no trading, exchange, or AI-provider-specific logic. Any service is just an SSH host or HTTP connector you add yourself.
 
 ---
 
-## What you need
+## 🎒 What you need
 
 - An Android phone (Android 8.0 or newer) with the **Tailscale** app connected.
 - The SunnySSH app installed on that phone.
-- A place to run your assistant or tool that can reach the phone's Tailscale address (`100.x.y.z`). See [Wire it to Muse or a Grok bot](#wire-it-to-muse-or-a-grok-bot).
+- A place to run your assistant or tool that can reach the phone's Tailscale address (`100.x.y.z`). See [Wire it to Muse or a Grok bot](#-wire-it-to-muse-or-a-grok-bot).
 - The credentials for the servers and services you want to expose (SSH private key, API token, password, etc.).
 
 ---
 
-## Quick start (about five minutes)
+## 🚀 Quick start (about five minutes)
 
 1. **Install SunnySSH** on your Android phone and open it.
 2. **Connect Tailscale** on the phone so it has a `100.x.y.z` address.
@@ -83,7 +104,7 @@ If you see `"ok": true`, you are ready to wire up your assistant.
 
 ---
 
-## Wire it to Muse or a Grok bot
+## 🤖 Wire it to Muse or a Grok bot
 
 SunnySSH has no proprietary plugin to install. It speaks **plain HTTP + JSON** with a bearer token, so Muse, a Grok bot, or any compatible assistant can use it through custom tools, functions, an OpenAPI action, or an MCP wrapper.
 
@@ -119,7 +140,10 @@ A safe starting set of tools is shown below. You do not need to give the bot eve
 | `sunnyssh_call_api(connector, method, path, body?)` | Call a configured HTTP service | `POST /api/{connector}/call` |
 | `sunnyssh_logs(limit?)` | Read recent audit entries | `GET /logs?limit=N` |
 
-For a Python 3.10+ Muse or Grok bot, paste this wrapper into the bot's tool/function file. It uses only the Python standard library:
+<details>
+<summary><strong>Copy-paste Python wrapper for Muse or a Grok bot (standard library only)</strong></summary>
+
+Paste this wrapper into the bot's tool/function file. It uses only the Python standard library:
 
 ```python
 import json
@@ -184,6 +208,8 @@ def sunnyssh_logs(limit: int = 20) -> dict:
     return _sunnyssh(f"/logs?limit={int(limit)}")
 ```
 
+</details>
+
 **In Muse:** register these functions as custom tools (or point Muse's custom HTTP/OpenAPI tool at the endpoints in the table) and provide `SUNNYSSH_URL` and `SUNNYSSH_TOKEN` to the runtime as secrets.
 
 **In a Grok bot:** add the same operations as custom actions/tools or wrap the functions above in your bot's tool layer. If the bot is hosted in the cloud and cannot reach your tailnet, run the wrapper on a Tailscale-connected bridge machine and expose only that authenticated bridge to the bot — never SunnySSH itself.
@@ -241,7 +267,7 @@ AI assistants can be influenced by content they read. Keep these guardrails in p
 
 ---
 
-## What the assistant can do
+## 🛠️ What the assistant can do
 
 All endpoints require `Authorization: Bearer <gateway token>`.
 
@@ -292,7 +318,7 @@ Full endpoint details, limits, and policy tables are in [`docs/API_REFERENCE.md`
 
 ---
 
-## Add your keys and services
+## 🔑 Add your keys and services
 
 ### The vault
 
@@ -336,7 +362,7 @@ Discovery can look in an app drop folder, known Termux paths (when readable), an
 
 ---
 
-## Safety, privacy, and control
+## 🛡️ Safety, privacy, and control
 
 - **Tailscale-only.** The API binds only to the phone's `100.64.0.0/10` Tailscale address. It never falls back to `0.0.0.0`, Wi-Fi/LAN, loopback, or the public internet.
 - **Credentials stay on the phone.** Secrets are encrypted with a non-exportable Android Keystore key and are never returned by any API endpoint, shown again in the UI, written to logs, or included in plaintext backups.
@@ -352,7 +378,7 @@ Full policy: [`PRIVACY.md`](PRIVACY.md) · Security: [`SECURITY.md`](SECURITY.md
 
 ---
 
-## Troubleshooting
+## 🩺 Troubleshooting
 
 **My assistant says it cannot connect.**
 Check that (1) the phone's Tailscale is connected, (2) the server is running in SunnySSH, (3) the bot is on your tailnet or using a bridge that is, and (4) you are using the phone's current `100.x` address and port.
@@ -380,7 +406,7 @@ SunnySSH will not fall back to another network. Connect Tailscale, then tap **Re
 
 ---
 
-## Install, build, and release
+## 📦 Install, build, and release
 
 - **Package:** `com.sunnyssh.app` · versionName `2.0.0` · versionCode `2`
 - **SDK:** minSdk 26 (Android 8.0) · target/compileSdk 36 (Android 16)
@@ -426,7 +452,7 @@ Open the app, connect Tailscale, follow onboarding, add your credentials and ser
 
 ---
 
-## More documentation
+## 📚 More documentation
 
 - [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md) — exact endpoints, request/response shapes, limits, SSH allowlist, connector safety.
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — build, tests, device verification, architecture, security model, known limitations.
@@ -435,7 +461,7 @@ Open the app, connect Tailscale, follow onboarding, add your credentials and ser
 
 ---
 
-## License
+## 📄 License
 
 Copyright 2027 Roman AI Labs.
 
